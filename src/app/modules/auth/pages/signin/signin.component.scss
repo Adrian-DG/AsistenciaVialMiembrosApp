@@ -142,7 +142,15 @@
 	--padding-start: 12px;
 	--inner-padding-end: 12px;
 	--border-radius: 0;
+	--color: var(--text-primary);
 	border-bottom: 1px solid #d3def1;
+}
+
+.input-item ion-input {
+	--color: var(--text-primary);
+	--placeholder-color: #7b8caf;
+	--placeholder-opacity: 1;
+	color: var(--text-primary);
 }
 
 .validate-btn {
