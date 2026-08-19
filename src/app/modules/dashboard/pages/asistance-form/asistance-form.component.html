@@ -288,8 +288,10 @@
 				Firma soldado
 			</ion-button> -->
 			<div class="section-gap"></div>
-			<ion-button expand="block" color="success" class="submit-btn" [disabled]="!isMainFormValid"
-				(click)="setStatusReportarAsistencia()">Crear Asistencia</ion-button>
+			<ion-button expand="block" color="success" class="submit-btn"
+				[disabled]="!isMainFormValid || isSubmitting"
+				(click)="setStatusReportarAsistencia()">{{ isSubmitting ? 'Enviando...' : 'Crear Asistencia'
+				}}</ion-button>
 		</ion-card-content>
 	</ion-card>
 

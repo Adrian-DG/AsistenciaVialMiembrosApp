@@ -11,6 +11,7 @@ import { IAsistenciaEditViewModel } from '../../interfaces/iasistencia-edit-view
 import { AlertController } from '@ionic/angular';
 import { IUpdateStatusUnit } from '../../interfaces/iupdate-status-unit';
 import { IAsistenciaPreHospitalaria } from '../../interfaces/iasistencia-pre-hospitalaria';
+import { ICreateAsistenciaResponse } from '../../interfaces/icreate-asistencia-response';
 
 @Injectable({
 	providedIn: 'root',
@@ -83,9 +84,13 @@ export class AsistanceService extends GenericService {
 		);
 	}
 
-	createAsistance(model: IAsistanceCreate): Observable<boolean> {
-		console.log('Creating asistance with model:', model);
-		return this.$http.post<boolean>(`${this.endPoint}/create`, model);
+	createAsistance(
+		model: IAsistanceCreate,
+	): Observable<ICreateAsistenciaResponse> {
+		return this.$http.post<ICreateAsistenciaResponse>(
+			`${this.endPoint}/create`,
+			model,
+		);
 	}
 
 	getAsistenciasUnidad(ficha: string, estatus: number): void {

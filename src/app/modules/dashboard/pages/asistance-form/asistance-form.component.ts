@@ -21,8 +21,11 @@ import {
 	VehicleColors,
 } from '../../constants/app.const';
 import { Router } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, finalize } from 'rxjs';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { generateRequestId } from 'src/app/utils/request-id.util';
+import { ICreateAsistenciaResponse } from '../../interfaces/icreate-asistencia-response';
 
 @Component({
 	selector: 'app-asistance-form',
@@ -38,6 +41,14 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 	wantPictures: boolean = false;
 	hasPersonalInformation = true;
 	hasVehicleInformation = true;
+
+	// Bloquea el envio mientras hay una solicitud en vuelo, para que un doble toque
+	// o un toque impaciente no genere dos asistencias.
+	isSubmitting = false;
+
+	// Clave de idempotencia del formulario actual. Se mantiene igual en todos los
+	// reintentos y solo se renueva cuando el formulario se reinicia tras un exito.
+	private requestId: string = generateRequestId();
 
 	solicitoApoyo = false;
 	unidadAlfaId!: number | null;
@@ -276,6 +287,11 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 	}
 
 	async confirmCreate(): Promise<void> {
+		if (this.isSubmitting) {
+			await this.showEnProcesoAlert();
+			return;
+		}
+
 		const emptyOrInvalidFields = this.getInvalidFieldNames();
 
 		const formattedMessage: string =
@@ -377,6 +393,23 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 		[this.ciudadanoForm, this.vehiculoForm, this.ubicacionForm].forEach(
 			(item) => item.reset(),
 		);
+
+		// A partir de aqui empieza una asistencia distinta, asi que necesita su propia
+		// clave de idempotencia.
+		this.requestId = generateRequestId();
+	}
+
+	private async showEnProcesoAlert(): Promise<void> {
+		const alert = await this._alert.create({
+			header: 'Enviando',
+			subHeader: 'Su asistencia ya se esta procesando',
+			message:
+				'Estamos registrando la asistencia. Espere unos segundos, no es necesario enviarla de nuevo.',
+			buttons: ['Aceptar'],
+			animated: true,
+		});
+
+		await alert.present();
 	}
 
 	private async buildAsistanceRequest(): Promise<IAsistanceCreate> {
@@ -406,6 +439,7 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 		const tiempoActual = this.getMyCountryDateTime();
 
 		return {
+			requestId: this.requestId,
 			// ciudadano
 			identificacion,
 			nombre,
@@ -442,6 +476,11 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 	}
 
 	async createAsistance(): Promise<void> {
+		if (this.isSubmitting) {
+			await this.showEnProcesoAlert();
+			return;
+		}
+
 		await this.ensureCoordinates();
 		const newAsistencia = await this.buildAsistanceRequest();
 
@@ -450,27 +489,58 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			return;
 		}
 
+		this.isSubmitting = true;
+
 		this._asistencia
 			.createAsistance(newAsistencia)
-			.subscribe((response) => {
-				if (response) {
-					this.resetFormState();
-
-					this._asistencia.generateRequestResultAlert(
-						'Guardado',
-						'',
-						'La asistencia fue enviada exitosamente.',
-					);
-
-					this.$router.navigate(['dashboard']);
-				} else {
-					this._asistencia.generateRequestResultAlert(
-						'Error',
-						'',
-						'Ocurrió un error al enviar la asistencia, por favor intenta nuevamente.',
-					);
-				}
+			.pipe(finalize(() => (this.isSubmitting = false)))
+			.subscribe({
+				next: (response) => this.onAsistanceCreated(response),
+				error: (error: HttpErrorResponse) =>
+					this.onAsistanceCreateError(error),
 			});
+	}
+
+	private onAsistanceCreated(response: ICreateAsistenciaResponse): void {
+		if (!response?.status) {
+			this._asistencia.generateRequestResultAlert(
+				'Error',
+				'',
+				'Ocurrió un error al enviar la asistencia, por favor intenta nuevamente.',
+			);
+			return;
+		}
+
+		// El backend resuelve los reenvíos de forma idempotente: si la asistencia ya
+		// existía devuelve la misma en lugar de crear un duplicado.
+		const message = response.esDuplicada
+			? `Esta asistencia ya estaba registrada (No. ${response.id}), no se creó un duplicado.`
+			: `La asistencia fue enviada exitosamente (No. ${response.id}).`;
+
+		this.resetFormState();
+
+		this._asistencia.generateRequestResultAlert(
+			response.esDuplicada ? 'Ya registrada' : 'Guardado',
+			'',
+			message,
+		);
+
+		this.$router.navigate(['dashboard']);
+	}
+
+	private onAsistanceCreateError(error: HttpErrorResponse): void {
+		// 409: la misma solicitud está siendo procesada en el servidor. NO es un error
+		// que el agente deba reintentar; reintentar es justamente lo que duplicaba.
+		if (error?.status === HttpStatusCode.Conflict) {
+			void this.showEnProcesoAlert();
+			return;
+		}
+
+		this._asistencia.generateRequestResultAlert(
+			'Error',
+			'',
+			'Ocurrió un error al enviar la asistencia, por favor intenta nuevamente.',
+		);
 	}
 
 	async setStatusReportarAsistencia(): Promise<void> {

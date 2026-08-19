@@ -25,7 +25,9 @@ export class LoadingInterceptor implements HttpInterceptor {
 					: this._spinner.showLoading(false);
 			}),
 			catchError((error: HttpErrorResponse) => {
-				return throwError(Object.entries(error));
+				// Se re-emite el HttpErrorResponse original para que cada consumidor
+				// pueda leer el status (por ejemplo 409 = asistencia ya en proceso).
+				return throwError(() => error);
 			})
 		);
 	}

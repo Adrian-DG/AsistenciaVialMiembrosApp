@@ -1,4 +1,7 @@
 export interface IAsistanceCreate {
+	// Clave de idempotencia: se genera una sola vez por formulario y se reusa en
+	// cada reintento, para que el backend reconozca el reenvio y no duplique.
+	requestId: string;
 	identificacion: string;
 	nombre: string;
 	apellido: string;

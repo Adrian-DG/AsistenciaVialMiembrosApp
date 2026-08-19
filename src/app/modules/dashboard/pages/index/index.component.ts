@@ -9,6 +9,7 @@ import { ILoginUnitResponse } from 'src/app/modules/auth/interfaces/ilogin-unit-
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { IAsistanceCreate } from '../../interfaces/iasistance-create';
 import { take } from 'rxjs/operators';
+import { generateRequestId } from 'src/app/utils/request-id.util';
 
 @Component({
 	selector: 'app-index',
@@ -232,6 +233,33 @@ export class IndexComponent implements OnInit, AfterViewInit, OnDestroy {
 		return `Enviar pendientes: ${unSentAsistances || 0}`;
 	}
 
+	/**
+	 * Garantiza que una asistencia pendiente tenga clave de idempotencia y la deja
+	 * guardada, para que todos los reintentos de esta misma asistencia usen la misma.
+	 * Cubre las asistencias que quedaron en cola con versiones anteriores de la app.
+	 */
+	private ensureRequestId(
+		asistance: IAsistanceCreate,
+		storageKey: string,
+	): IAsistanceCreate {
+		if (asistance.requestId) {
+			return asistance;
+		}
+
+		const withRequestId: IAsistanceCreate = {
+			...asistance,
+			requestId: generateRequestId(),
+		};
+
+		try {
+			localStorage.setItem(storageKey, JSON.stringify(withRequestId));
+		} catch {
+			// Si el almacenamiento falla igual enviamos la clave en este intento.
+		}
+
+		return withRequestId;
+	}
+
 	private processNextPendingAsistance(): void {
 		if (this.isPendingSendInProgress || this.pendingSendTimeout !== null) {
 			return;
@@ -285,13 +313,19 @@ export class IndexComponent implements OnInit, AfterViewInit, OnDestroy {
 					return;
 				}
 
+				// Esta cola reintenta cada 15 segundos, asi que es la via mas propensa a
+				// duplicar: si el servidor guardo la asistencia pero la respuesta no
+				// llego, el siguiente intento debe reusar la misma clave para que el
+				// backend lo reconozca como reenvio.
+				asistanceObj = this.ensureRequestId(asistanceObj, key);
+
 				this.isPendingSendInProgress = true;
 				this._asistencias
 					.createAsistance(asistanceObj)
 					.pipe(take(1))
 					.subscribe({
 						next: (response) => {
-							if (response) {
+							if (response?.status) {
 								localStorage.removeItem(key);
 								this.refresh();
 							}

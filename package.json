@@ -35,6 +35,7 @@
 		"@ionic/storage-angular": "^3.0.6",
 		"chart.js": "^4.1.1",
 		"cordova-plugin-dialogs": "^2.0.2",
+		"firebase": "^12.15.0",
 		"ionicons": "^6.0.3",
 		"localforage-cordovasqlitedriver": "^1.8.0",
 		"ng2-charts": "^4.1.1",
