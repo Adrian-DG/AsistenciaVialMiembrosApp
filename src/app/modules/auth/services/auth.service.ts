@@ -14,6 +14,7 @@ import { AlertController, ToastController } from '@ionic/angular';
 
 import { JwtHelperService } from '@auth0/angular-jwt';
 import { SpinnerService } from '../../generic/services/spinner/spinner.service';
+import { TokenService } from './token.service';
 import { IUpdateStatusUnit } from '../../dashboard/interfaces/iupdate-status-unit';
 
 @Injectable({
@@ -35,7 +36,8 @@ export class AuthService extends GenericService {
 		private _storage: Storage,
 		private _toast: ToastController,
 		private _jwt: JwtHelperService,
-		private _spinner: SpinnerService
+		private _spinner: SpinnerService,
+		private _token: TokenService
 	) {
 		super($http, _alert);
 		this.initStorage();
@@ -47,34 +49,35 @@ export class AuthService extends GenericService {
 
 	async checkIfAuthenticated(): Promise<boolean> {
 		const storageExist = (await this._storage.length()) > 0;
-		console.log('Does storage exists: ', storageExist);
-		if (storageExist) {
-			const token = await this._storage.get('token');
-			const hasExpired = this._jwt.isTokenExpired(token);
-			console.log('Has Token expire: ', hasExpired ? 'Si' : 'No');
 
-			// Si el token expiro se borraran los datos del storage
-			if (hasExpired) {
-				await this._storage.clear();
-				return false;
-			} else {
-				return true;
-			}
-		} else {
-			console.log('Storage not exists');
+		if (!storageExist) {
 			return false;
 		}
+
+		// El token del interceptor es la fuente de verdad; se cae al de Ionic Storage
+		// para las sesiones que quedaron abiertas con versiones anteriores de la app.
+		const token = this._token.get() ?? (await this._storage.get('token'));
+
+		if (!token || this._jwt.isTokenExpired(token)) {
+			await this.clearSession();
+			return false;
+		}
+
+		// Asegura que el interceptor tenga el token de una sesión previa.
+		this._token.set(token);
+		return true;
 	}
 
 	async clearSession(): Promise<void> {
+		this._token.clear();
 		await this._storage.clear();
 		this.isMemberValidSource.next(false);
 		this.isUnitValidSource.next(false);
 		this.isAuthorizedSource.next(false);
 	}
 
-	getToken(): Promise<any> {
-		return this._storage.get('token');
+	getToken(): string | null {
+		return this._token.get();
 	}
 
 	getParams(key: string, value: any): HttpParams {
@@ -182,6 +185,10 @@ export class AuthService extends GenericService {
 	}
 
 	public async saveToStorage(model: ILoginUnitResponse): Promise<void> {
+		// Primero el token: el interceptor lo necesita disponible de inmediato, incluso
+		// antes de que terminen de escribirse el resto de las claves.
+		this._token.set(model.token);
+
 		await Promise.all([
 			this._storage?.set('denominacion', model.denominacion),
 			this._storage?.set('unidadMiembroId', model.unidadMiembroId),

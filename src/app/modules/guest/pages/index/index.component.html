@@ -32,6 +32,10 @@
 				<ion-note class="helper-text" color="medium">
 					Ingresa una cedula valida de 11 digitos.
 				</ion-note>
+
+				<ion-note class="helper-text" color="danger" *ngIf="accessDenied$ | async as accessDeniedMessage">
+					{{ accessDeniedMessage }}
+				</ion-note>
 			</ion-card-content>
 
 			<div class="actions">

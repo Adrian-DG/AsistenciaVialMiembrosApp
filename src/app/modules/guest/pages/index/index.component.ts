@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { GuestService } from '../../services/guest.service';
 import { FormControl, Validators } from '@angular/forms';
+import { Observable } from 'rxjs';
 
 @Component({
 	selector: 'ReportarAsistencia-index',
@@ -18,7 +19,12 @@ export class IndexComponent implements OnInit {
 		],
 	});
 
-	constructor(private _guest: GuestService) {}
+	// Mensaje que devuelve el API cuando la cédula no existe o no está autorizada.
+	accessDenied$: Observable<string | null>;
+
+	constructor(private _guest: GuestService) {
+		this.accessDenied$ = this._guest.accessDenied$;
+	}
 
 	ngOnInit() {
 		this._guest.checkIfGuestAuthenticated();
