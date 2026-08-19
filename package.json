@@ -33,6 +33,8 @@
 		"@ionic/angular": "^6.1.9",
 		"@ionic/pwa-elements": "^3.1.1",
 		"@ionic/storage-angular": "^3.0.6",
+		"baseline-browser-mapping": "^2.11.15",
+		"caniuse-lite": "^1.0.30001809",
 		"chart.js": "^4.1.1",
 		"cordova-plugin-dialogs": "^2.0.2",
 		"firebase": "^12.15.0",

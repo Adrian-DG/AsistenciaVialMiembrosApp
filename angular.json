@@ -41,7 +41,15 @@
 						"ngswConfigPath": "ngsw-config.json",
 						"allowedCommonJsDependencies": [
 							"localforage"
-  						]
+  						],
+						"optimization": {
+							"scripts": true,
+							"styles": {
+								"minify": true,
+								"inlineCritical": false
+							},
+							"fonts": true
+						}
 					},
 					"configurations": {
 						"production": {
