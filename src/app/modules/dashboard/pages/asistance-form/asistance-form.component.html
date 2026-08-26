@@ -22,231 +22,224 @@
 				campo.</ion-card-subtitle>
 		</ion-card-header>
 		<ion-card-content class="form-content">
-			<fieldset class="section-fieldset">
-				<legend>Quien Reporta</legend>
-				<ion-radio-group [(ngModel)]="reportadoPor" [allowEmptySelection]="false" [required]="true">
-					<ion-row>
-						<ion-col class="radio-col">
-							<ion-radio [value]="2"></ion-radio>
-							<ion-label>Reconocimiento</ion-label>
-						</ion-col>
-						<ion-col class="radio-col">
-							<ion-radio [value]="3"></ion-radio>
-							<ion-label>911</ion-label>
-						</ion-col>
-					</ion-row>
-				</ion-radio-group>
-			</fieldset>
+			<div class="stepper-shell">
+				<div class="stepper-track">
+					<button class="step-chip" type="button" *ngFor="let step of formSteps; index as i"
+						[class.active]="currentStep === i" [class.done]="isStepValid(i)" (click)="goToStep(i)">
+						<span class="step-index">{{ i + 1 }}</span>
+						<span class="step-label">{{ step }}</span>
+						<ion-icon class="step-chip-icon" [name]="isStepValid(i) ? 'checkmark-circle' : 'ellipse-outline'"
+							[class.step-ok]="isStepValid(i)"></ion-icon>
+					</button>
+				</div>
+				<ion-progress-bar [value]="stepProgress"></ion-progress-bar>
+				<div class="stepper-meta">
+					<ion-text>Paso {{ currentStep + 1 }} de {{ formSteps.length }}: {{ formSteps[currentStep] }}</ion-text>
+					<ion-note>Completa esta sección para continuar al siguiente paso.</ion-note>
+				</div>
+			</div>
+
 			<div class="section-gap"></div>
-			<ion-accordion-group>
-				<ion-accordion value="first">
-					<ion-item slot="header" color="light">
-						<ion-label>Datos ciudadano</ion-label>
+
+			<div class="step-panel" *ngIf="currentStep === 0">
+				<fieldset class="section-fieldset">
+					<legend>Quien Reporta</legend>
+					<ion-radio-group [(ngModel)]="reportadoPor" [allowEmptySelection]="false" [required]="true">
+						<ion-row>
+							<ion-col class="radio-col">
+								<ion-radio [value]="2"></ion-radio>
+								<ion-label>Reconocimiento</ion-label>
+							</ion-col>
+							<ion-col class="radio-col">
+								<ion-radio [value]="3"></ion-radio>
+								<ion-label>911</ion-label>
+							</ion-col>
+						</ion-row>
+					</ion-radio-group>
+				</fieldset>
+			</div>
+
+			<div class="step-panel" *ngIf="currentStep === 1">
+				<fieldset class="section-fieldset">
+					<legend>Datos ciudadano</legend>
+					<ion-item>
+						<ion-label>Tiene datos personales ?</ion-label>
+						<ion-toggle [(ngModel)]="hasPersonalInformation" slot="end"></ion-toggle>
 					</ion-item>
-					<div class="ion-padding" slot="content">
-						<ion-item>
-							<ion-label>Tiene datos personales ?</ion-label>
-							<ion-toggle [(ngModel)]="hasPersonalInformation" slot="end"></ion-toggle>
+					<form [formGroup]="ciudadanoForm">
+						<ion-item counter="true" fill="outline">
+							<ion-label position="floating">Cédula o Pasaporte</ion-label>
+							<ion-input formControlName="identificacion" [autocapitalize]="true" [maxlength]="20"
+								[required]="hasPersonalInformation"></ion-input>
+							<ion-note slot="helper">No incluir guiones (-)</ion-note>
 						</ion-item>
-						<form [formGroup]="ciudadanoForm">
-							<ion-item counter="true" fill="outline">
-								<ion-label position="floating">Cédula o Pasaporte</ion-label>
-								<ion-input formControlName="identificacion" [autocapitalize]="true" [maxlength]="20"
-									[required]="hasPersonalInformation"></ion-input>
-								<ion-note slot="helper">No incluir guiones (-)</ion-note>
-							</ion-item>
-							<ion-item fill="outline">
-								<ion-label position="floating">Nombre</ion-label>
-								<ion-input formControlName="nombre" [required]="hasPersonalInformation"></ion-input>
-							</ion-item>
-							<ion-item fill="outline">
-								<ion-label position="floating">Apellido</ion-label>
-								<ion-input formControlName="apellido" [required]="hasPersonalInformation"></ion-input>
-							</ion-item>
-							<br />
-							<fieldset>
-								<legend>Sexo</legend>
-								<ion-radio-group formControlName="genero">
-									<ion-row>
-										<ion-col class="radio-col">
-											<ion-radio [value]="1"></ion-radio>
-											<ion-label>Hombre</ion-label>
-										</ion-col>
-										<ion-col class="radio-col">
-											<ion-radio [value]="2"></ion-radio>
-											<ion-label>Mujer</ion-label>
-										</ion-col>
-									</ion-row>
-								</ion-radio-group>
-							</fieldset>
-							<br />
-							<ion-item [counter]="true" fill="outline">
-								<ion-label position="floating">Teléfono</ion-label>
-								<ion-input formControlName="telefono" [maxlength]="20"
-									[required]="hasPersonalInformation"></ion-input>
-								<ion-note slot="helper">No incluir guiones (-)</ion-note>
-							</ion-item>
-						</form>
-						<ion-item>
-							<div class="row">
-								<ion-label>Extranjero</ion-label>
-								<ion-toggle [(ngModel)]="esExtranjero">Extranjero</ion-toggle>
-							</div>
+						<ion-item fill="outline">
+							<ion-label position="floating">Nombre</ion-label>
+							<ion-input formControlName="nombre" [required]="hasPersonalInformation"></ion-input>
 						</ion-item>
-					</div>
-				</ion-accordion>
-				<!-- Datos vehiculo -->
-				<ion-accordion value="second">
-					<ion-item slot="header" color="light">
-						<ion-label>Datos vehículo </ion-label>
+						<ion-item fill="outline">
+							<ion-label position="floating">Apellido</ion-label>
+							<ion-input formControlName="apellido" [required]="hasPersonalInformation"></ion-input>
+						</ion-item>
+						<br />
+						<fieldset>
+							<legend>Sexo</legend>
+							<ion-radio-group formControlName="genero">
+								<ion-row>
+									<ion-col class="radio-col">
+										<ion-radio [value]="1"></ion-radio>
+										<ion-label>Hombre</ion-label>
+									</ion-col>
+									<ion-col class="radio-col">
+										<ion-radio [value]="2"></ion-radio>
+										<ion-label>Mujer</ion-label>
+									</ion-col>
+								</ion-row>
+							</ion-radio-group>
+						</fieldset>
+						<br />
+						<ion-item [counter]="true" fill="outline">
+							<ion-label position="floating">Teléfono</ion-label>
+							<ion-input formControlName="telefono" [maxlength]="20"
+								[required]="hasPersonalInformation"></ion-input>
+							<ion-note slot="helper">No incluir guiones (-)</ion-note>
+						</ion-item>
+					</form>
+					<ion-item>
+						<div class="row">
+							<ion-label>Extranjero</ion-label>
+							<ion-toggle [(ngModel)]="esExtranjero">Extranjero</ion-toggle>
+						</div>
 					</ion-item>
-					<div class="ion-padding" slot="content">
-						<ion-item>
-							<ion-label>Escribir Marca y Modelo</ion-label>
-							<ion-toggle [(ngModel)]="hasVehicleInformation" slot="end"></ion-toggle>
+				</fieldset>
+			</div>
+
+			<div class="step-panel" *ngIf="currentStep === 2">
+				<fieldset class="section-fieldset">
+					<legend>Datos vehículo</legend>
+					<ion-item>
+						<ion-label>Escribir Marca y Modelo</ion-label>
+						<ion-toggle [(ngModel)]="hasVehicleInformation" slot="end"></ion-toggle>
+					</ion-item>
+
+					<form [formGroup]="vehiculoForm">
+						<ion-item fill="outline">
+							<ion-select formControlName="vehiculoTipoId" placeholder="Tipo de Vehiculo" #tipo>
+								<ion-select-option [value]="item.id" *ngFor="let item of tipoVehiculosArray.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
+						</ion-item>
+						<ion-item fill="outline">
+							<ion-select formControlName="vehiculoColorId" placeholder="Seleccionar Color" #color>
+								<ion-select-option [value]="item.id" *ngFor="let item of coloresVehiculosArray.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
 						</ion-item>
 
-						<form [formGroup]="vehiculoForm">
-							<ion-item fill="outline">
-								<ion-select formControlName="vehiculoTipoId" placeholder="Tipo de Vehiculo" #tipo>
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of tipoVehiculosArray.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
-							<ion-item fill="outline">
-								<ion-select formControlName="vehiculoColorId" placeholder="Seleccionar Color" #color>
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of coloresVehiculosArray.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
+						<ion-item *ngIf="color.value == 1" fill="outline">
+							<ion-label>Color</ion-label>
+							<ion-input formControlName="colorTxt"></ion-input>
+						</ion-item>
 
-							<ion-item *ngIf="color.value == 1" fill="outline">
-								<ion-label>Color</ion-label>
-								<ion-input formControlName="colorTxt"></ion-input>
-							</ion-item>
+						<ion-item (click)="_cache.getResource('VehiculoMarca')" fill="outline">
+							<ion-select formControlName="vehiculoMarcaId" placeholder="Seleccionar Marca" #marca>
+								<ion-select-option [value]="item.id" *ngFor="let item of (_cache.vehiculoMarca$ | async)?.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
+						</ion-item>
 
-							<ion-item (click)="_cache.getResource('VehiculoMarca')" fill="outline">
-								<ion-select formControlName="vehiculoMarcaId" placeholder="Seleccionar Marca" #marca>
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of (
-												_cache.vehiculoMarca$ | async
-											)?.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
+						<ion-item fill="outline" *ngIf="!hasVehicleInformation">
+							<ion-label>Marca (Escribir)</ion-label>
+							<ion-input formControlName="marcaTxt"></ion-input>
+						</ion-item>
 
-							<ion-item fill="outline" *ngIf="!hasVehicleInformation">
-								<ion-label>Marca (Escribir)</ion-label>
-								<ion-input formControlName="marcaTxt"></ion-input>
-							</ion-item>
+						<ion-item (click)="
+								_cache.getDataOnIdFilters(
+									'VehiculoModelo',
+									tipo.value,
+									marca.value
+								)
+							" fill="outline">
+							<ion-select #modelo formControlName="vehiculoModeloId" placeholder="Seleccionar Modelo">
+								<ion-select-option [value]="item.id" *ngFor="let item of (_cache.vehiculoModelo$ | async)?.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
+						</ion-item>
 
-							<ion-item (click)="
-									_cache.getDataOnIdFilters(
-										'VehiculoModelo',
-										tipo.value,
-										marca.value
-									)
-								" fill="outline">
-								<ion-select #modelo formControlName="vehiculoModeloId" placeholder="Seleccionar Modelo">
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of (
-												_cache.vehiculoModelo$ | async
-											)?.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
+						<ion-item *ngIf="!hasVehicleInformation" fill="outline">
+							<ion-label>Modelo (Escribir)</ion-label>
+							<ion-input formControlName="modeloTxt"></ion-input>
+						</ion-item>
 
-							<ion-item *ngIf="!hasVehicleInformation" fill="outline">
-								<ion-label>Modelo (Escribir)</ion-label>
-								<ion-input formControlName="modeloTxt"></ion-input>
-							</ion-item>
+						<ion-item [counter]="true" fill="outline">
+							<ion-label>Placa</ion-label>
+							<ion-input formControlName="placa" [maxlength]="10"
+								[required]="hasVehicleInformation"></ion-input>
+						</ion-item>
+					</form>
+				</fieldset>
+			</div>
 
-							<ion-item [counter]="true" fill="outline">
-								<ion-label>Placa</ion-label>
-								<ion-input formControlName="placa" [maxlength]="10"
-									[required]="hasVehicleInformation"></ion-input>
-							</ion-item>
-						</form>
-					</div>
-				</ion-accordion>
-				<!-- Datos ubicacion -->
-				<ion-accordion value="third">
-					<ion-item slot="header" color="light">
-						<ion-label>Datos ubicación</ion-label>
-					</ion-item>
-					<div class="ion-padding" slot="content">
-						<form [formGroup]="ubicacionForm">
-							<ion-item fill="outline">
-								<ion-select formControlName="provinciaId" placeholder="Seleccionar Provincia"
-									#provinciaId>
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of provinciasArray.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
-							<ion-item fill="outline" (click)="
-									_cache.getResourceById(
-										'municipios',
-										provinciaId.value
-									)
-								">
-								<ion-select formControlName="municipioId" placeholder="Seleccionar Municipio">
-									<ion-select-option [value]="item.id" *ngFor="
-											let item of (
-												_cache.municipios$ | async
-											)?.sort()
-										">{{ item.nombre }}</ion-select-option>
-								</ion-select>
-							</ion-item>
-							<ion-item fill="outline">
-								<ion-label>Dirección (opcional)</ion-label>
-								<ion-input formControlName="direccion"></ion-input>
-							</ion-item>
-						</form>
-					</div>
-				</ion-accordion>
-			</ion-accordion-group>
-			<div class="section-gap section-gap-lg"></div>
+			<div class="step-panel" *ngIf="currentStep === 3">
+				<fieldset class="section-fieldset">
+					<legend>Datos ubicación</legend>
+					<form [formGroup]="ubicacionForm">
+						<ion-item fill="outline">
+							<ion-select formControlName="provinciaId" placeholder="Seleccionar Provincia" #provinciaId>
+								<ion-select-option [value]="item.id" *ngFor="let item of provinciasArray.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
+						</ion-item>
+						<ion-item fill="outline" (click)="_cache.getResourceById('municipios', provinciaId.value)">
+							<ion-select formControlName="municipioId" placeholder="Seleccionar Municipio">
+								<ion-select-option [value]="item.id" *ngFor="let item of (_cache.municipios$ | async)?.sort()">{{
+									item.nombre }}</ion-select-option>
+							</ion-select>
+						</ion-item>
+						<ion-item fill="outline">
+							<ion-label>Dirección (opcional)</ion-label>
+							<ion-input formControlName="direccion"></ion-input>
+						</ion-item>
+					</form>
+				</fieldset>
+			</div>
 
-			<fieldset class="section-fieldset">
-				<legend>Tiempo de respuesta</legend>
+			<div class="step-panel" *ngIf="currentStep === 4">
+				<fieldset class="section-fieldset">
+					<legend>Tiempo de respuesta</legend>
+					<ion-button expand="block" color="warning" class="action-btn" (click)="setTiempoLlegada()"
+						[disabled]="isTiempoLLegadaRegistrado$ | async">
+						<ion-icon class="form-icons" name="timer-outline"></ion-icon>
+						Registrar tiempo de llegada
+					</ion-button>
+				</fieldset>
 
-				<ion-button expand="block" color="warning" class="action-btn" (click)="setTiempoLlegada()"
-					[disabled]="isTiempoLLegadaRegistrado$ | async">
-					<ion-icon class="form-icons" name="timer-outline"></ion-icon>
-					Registrar tiempo de llegada
-				</ion-button>
-			</fieldset>
+				<div class="section-gap"></div>
 
-			<fieldset class="section-fieldset">
-				<legend>Categoria de asistencia</legend>
-				<ion-radio-group [(ngModel)]="categoriaAsistencia" [allowEmptySelection]="false" [required]="true">
-					<ion-row>
-						<ion-col class="radio-col">
-							<ion-radio [value]="1"></ion-radio>
-							<ion-label>Accidente</ion-label>
-						</ion-col>
-						<ion-col class="radio-col">
-							<ion-radio [value]="2"></ion-radio>
-							<ion-label>Asistencia</ion-label>
-						</ion-col>
-					</ion-row>
-				</ion-radio-group>
-			</fieldset>
-			<div class="section-gap"></div>
-			<ion-item fill="outline" class="compact-item" (click)="
-					_cache.getResourceById(
-						'TipoAsistencia',
-						categoriaAsistencia
-					)
-				">
-				<ion-select [multiple]="false" [(ngModel)]="tipoAsistencias" placeholder="Seleccionar Tipo Asistencia">
-					<ion-select-option [value]="item.id" *ngFor="let item of _cache.tipoAsistencia$ | async">{{
-						item.nombre }}</ion-select-option>
-				</ion-select>
-			</ion-item>
+				<fieldset class="section-fieldset">
+					<legend>Categoria de asistencia</legend>
+					<ion-radio-group [(ngModel)]="categoriaAsistencia" [allowEmptySelection]="false" [required]="true">
+						<ion-row>
+							<ion-col class="radio-col">
+								<ion-radio [value]="1"></ion-radio>
+								<ion-label>Accidente</ion-label>
+							</ion-col>
+							<ion-col class="radio-col">
+								<ion-radio [value]="2"></ion-radio>
+								<ion-label>Asistencia</ion-label>
+							</ion-col>
+						</ion-row>
+					</ion-radio-group>
+				</fieldset>
+
+				<div class="section-gap"></div>
+				<ion-item fill="outline" class="compact-item"
+					(click)="_cache.getResourceById('TipoAsistencia', categoriaAsistencia)">
+					<ion-select [multiple]="false" [(ngModel)]="tipoAsistencias" placeholder="Seleccionar Tipo Asistencia">
+						<ion-select-option [value]="item.id" *ngFor="let item of _cache.tipoAsistencia$ | async">{{
+							item.nombre }}</ion-select-option>
+					</ion-select>
+				</ion-item>
 
 			<!-- <fieldset class="section-fieldset support-fieldset">
 				<legend>Unidad Alfa (Pre-Hospitalaria)</legend>
@@ -266,15 +259,16 @@
 				</ion-item>
 			</fieldset> -->
 
-			<ion-item fill="outline">
-				<ion-textarea [(ngModel)]="comentario" autoGrow="true"
-					placeholder="Escribe cualquier otro detalle"></ion-textarea>
-			</ion-item>
-			<div class="section-gap"></div>
-			<ion-button expand="block" color="light" class="action-btn" (click)="showPictureScreen()">
-				<ion-icon class="form-icons" name="images-sharp"></ion-icon>
-				Agregar Fotos
-			</ion-button>
+				<ion-item fill="outline">
+					<ion-textarea [(ngModel)]="comentario" autoGrow="true"
+						placeholder="Escribe cualquier otro detalle"></ion-textarea>
+				</ion-item>
+				<div class="section-gap"></div>
+				<ion-button expand="block" color="light" class="action-btn" (click)="showPictureScreen()">
+					<ion-icon class="form-icons" name="images-sharp"></ion-icon>
+					Agregar Fotos
+				</ion-button>
+			</div>
 			<!-- <div class="section-gap"></div> -->
 			<!-- <ion-button id="open-signature-citizen-modal" expand="block" color="light" class="action-btn"
 				[disabled]="isCitizenSignatureCapture">
@@ -288,10 +282,19 @@
 				Firma soldado
 			</ion-button> -->
 			<div class="section-gap"></div>
-			<ion-button expand="block" color="success" class="submit-btn"
-				[disabled]="!isMainFormValid || isSubmitting"
-				(click)="setStatusReportarAsistencia()">{{ isSubmitting ? 'Enviando...' : 'Crear Asistencia'
-				}}</ion-button>
+			<div class="step-actions">
+				<ion-button color="medium" fill="outline" class="action-btn" *ngIf="currentStep > 0"
+					(click)="previousStep()">
+					Anterior
+				</ion-button>
+				<ion-button color="primary" class="action-btn" *ngIf="currentStep < formSteps.length - 1"
+					[disabled]="!isStepValid(currentStep)" (click)="nextStep()">
+					Siguiente
+				</ion-button>
+				<ion-button expand="block" color="success" class="submit-btn" *ngIf="currentStep === formSteps.length - 1"
+					[disabled]="!isMainFormValid || isSubmitting" (click)="setStatusReportarAsistencia()">{{
+					isSubmitting ? 'Enviando...' : 'Crear Asistencia' }}</ion-button>
+			</div>
 		</ion-card-content>
 	</ion-card>
 

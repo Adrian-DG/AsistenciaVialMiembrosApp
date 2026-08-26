@@ -41,6 +41,14 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 	wantPictures: boolean = false;
 	hasPersonalInformation = true;
 	hasVehicleInformation = true;
+	formSteps: string[] = [
+		'Quien Reporta',
+		'Datos ciudadano',
+		'Datos vehiculo',
+		'Datos ubicacion',
+		'Detalles y envio',
+	];
+	currentStep = 0;
 
 	// Bloquea el envio mientras hay una solicitud en vuelo, para que un doble toque
 	// o un toque impaciente no genere dos asistencias.
@@ -74,6 +82,10 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			this.vehiculoForm.valid &&
 			this.ubicacionForm.valid
 		);
+	}
+
+	get stepProgress(): number {
+		return (this.currentStep + 1) / this.formSteps.length;
 	}
 
 	canDeactivate(): boolean {
@@ -178,6 +190,72 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 		} catch {
 			// Geolocation is attempted in the background; form submission can continue without blocking the user.
 		}
+	}
+
+	private getSelectedTipoAsistenciaCount(): number {
+		if (typeof this.tipoAsistencias === 'number') {
+			return this.tipoAsistencias > 0 ? 1 : 0;
+		}
+
+		return this.tipoAsistencias.length;
+	}
+
+	isStepValid(stepIndex: number): boolean {
+		switch (stepIndex) {
+			case 0:
+				return this.reportadoPor > 0;
+			case 1:
+				return this.ciudadanoForm.valid;
+			case 2:
+				return this.vehiculoForm.valid;
+			case 3:
+				return this.ubicacionForm.valid;
+			case 4:
+				return (
+					this.categoriaAsistencia > 0 &&
+					this.getSelectedTipoAsistenciaCount() > 0
+				);
+			default:
+				return false;
+		}
+	}
+
+	private async showInvalidStepAlert(stepIndex: number): Promise<void> {
+		const alert = await this._alert.create({
+			header: 'Paso incompleto',
+			subHeader: this.formSteps[stepIndex],
+			message:
+				'Completa y valida los campos de esta seccion antes de continuar.',
+			buttons: ['Aceptar'],
+		});
+
+		await alert.present();
+	}
+
+	async goToStep(stepIndex: number): Promise<void> {
+		if (stepIndex < 0 || stepIndex >= this.formSteps.length) {
+			return;
+		}
+
+		if (stepIndex > this.currentStep && !this.isStepValid(this.currentStep)) {
+			await this.showInvalidStepAlert(this.currentStep);
+			return;
+		}
+
+		this.currentStep = stepIndex;
+	}
+
+	async nextStep(): Promise<void> {
+		if (!this.isStepValid(this.currentStep)) {
+			await this.showInvalidStepAlert(this.currentStep);
+			return;
+		}
+
+		await this.goToStep(this.currentStep + 1);
+	}
+
+	async previousStep(): Promise<void> {
+		await this.goToStep(this.currentStep - 1);
 	}
 
 	private async readAsBase64(photo: Photo) {
