@@ -1,16 +1,18 @@
 :host {
-	--card-bg: #ffffff;
-	--card-border: #d9e3f4;
-	--text-primary: #10284a;
-	--text-secondary: #5b6f93;
+	--card-bg: var(--app-card-bg, #ffffff);
+	--card-border: var(--app-card-border, #d9e3f4);
+	--text-primary: var(--app-text-primary, #10284a);
+	--text-secondary: var(--app-text-secondary, #5b6f93);
+	--surface-soft: var(--app-surface-soft, #f8fbff);
+	--line-soft: var(--app-line-soft, #dfe7f7);
 	--shadow-soft: 0 16px 34px rgba(16, 40, 74, 0.12);
 	display: block;
 }
 
 .guest-page {
 	--background:
-		radial-gradient(circle at 12% 8%, #dce8ff 0%, transparent 30%),
-		linear-gradient(180deg, #eef4ff 0%, #f8fbff 56%, #eef4ff 100%);
+		radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--ion-color-primary) 18%, transparent) 0%, transparent 30%),
+		linear-gradient(180deg, var(--app-bg-top) 0%, var(--app-bg-mid) 56%, var(--app-bg-bottom) 100%);
 }
 
 .container {
@@ -56,11 +58,11 @@
 }
 
 .cedula-item {
-	--background: #f9fbff;
+	--background: var(--surface-soft);
 	--padding-start: 12px;
 	--inner-padding-end: 12px;
 	--border-radius: 12px;
-	border: 1px solid #e1e9f8;
+	border: 1px solid var(--line-soft);
 }
 
 .helper-text {
@@ -79,6 +81,16 @@
 	min-height: 46px;
 	font-weight: 700;
 	margin: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+	:host {
+		--shadow-soft: 0 18px 34px rgba(0, 0, 0, 0.35);
+	}
+
+	.container {
+		opacity: 0.98;
+	}
 }
 
 @media (max-width: 480px) {

@@ -3,6 +3,20 @@
 
 /** Ionic CSS Variables **/
 :root {
+  /* Shared app palette (aligned with assistance form design) */
+  --app-bg-top: #edf4ff;
+  --app-bg-mid: #f9fbff;
+  --app-bg-bottom: #f2f7ff;
+  --app-card-bg: #ffffff;
+  --app-card-border: #d8e3f5;
+  --app-surface-soft: #f8fbff;
+  --app-surface-strong: #fafcff;
+  --app-surface-accent: #eaf1ff;
+  --app-text-primary: #11284a;
+  --app-text-secondary: #5d7196;
+  --app-line-soft: #dfe7f7;
+  --app-line-strong: #d5e2f8;
+
   /** primary **/
   --ion-color-primary: #3880ff;
   --ion-color-primary-rgb: 56, 128, 255;
@@ -74,6 +88,17 @@
   --ion-color-light-contrast-rgb: 0, 0, 0;
   --ion-color-light-shade: #d7d8da;
   --ion-color-light-tint: #f5f6f9;
+
+  /* Global Ionic surfaces for all pages */
+  --ion-background-color: var(--app-bg-mid);
+  --ion-background-color-rgb: 249, 251, 255;
+  --ion-text-color: var(--app-text-primary);
+  --ion-text-color-rgb: 17, 40, 74;
+  --ion-item-background: var(--app-card-bg);
+  --ion-card-background: var(--app-card-bg);
+  --ion-toolbar-background: var(--app-card-bg);
+  --ion-tab-bar-background: var(--app-card-bg);
+  --ion-border-color: var(--app-line-soft);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -83,6 +108,19 @@
    */
 
   body {
+    --app-bg-top: #0e1422;
+    --app-bg-mid: #121a2b;
+    --app-bg-bottom: #0f1626;
+    --app-card-bg: #121827;
+    --app-card-border: #2a3348;
+    --app-surface-soft: #1a2337;
+    --app-surface-strong: #171f31;
+    --app-surface-accent: #1d315a;
+    --app-text-primary: #e6edff;
+    --app-text-secondary: #9eb0d6;
+    --app-line-soft: #2a3348;
+    --app-line-strong: #334261;
+
     --ion-color-primary: #428cff;
     --ion-color-primary-rgb: 66,140,255;
     --ion-color-primary-contrast: #ffffff;
@@ -139,12 +177,22 @@
     --ion-color-medium-shade: #86888f;
     --ion-color-medium-tint: #a2a4ab;
 
-    --ion-color-light: #222428;
-    --ion-color-light-rgb: 34,36,40;
+    --ion-color-light: #1a2337;
+    --ion-color-light-rgb: 26,35,55;
     --ion-color-light-contrast: #ffffff;
     --ion-color-light-contrast-rgb: 255,255,255;
-    --ion-color-light-shade: #1e2023;
-    --ion-color-light-tint: #383a3e;
+    --ion-color-light-shade: #171f31;
+    --ion-color-light-tint: #2a3348;
+
+    --ion-background-color: var(--app-bg-mid);
+    --ion-background-color-rgb: 18,26,43;
+    --ion-text-color: var(--app-text-primary);
+    --ion-text-color-rgb: 230,237,255;
+    --ion-item-background: var(--app-card-bg);
+    --ion-card-background: var(--app-card-bg);
+    --ion-toolbar-background: var(--app-card-bg);
+    --ion-tab-bar-background: var(--app-card-bg);
+    --ion-border-color: var(--app-line-soft);
   }
 
   /*
@@ -153,11 +201,11 @@
    */
 
   .ios body {
-    --ion-background-color: #000000;
-    --ion-background-color-rgb: 0,0,0;
+    --ion-background-color: var(--app-bg-mid);
+    --ion-background-color-rgb: 18,26,43;
 
-    --ion-text-color: #ffffff;
-    --ion-text-color-rgb: 255,255,255;
+    --ion-text-color: var(--app-text-primary);
+    --ion-text-color-rgb: 230,237,255;
 
     --ion-color-step-50: #0d0d0d;
     --ion-color-step-100: #1a1a1a;
@@ -179,9 +227,9 @@
     --ion-color-step-900: #e6e6e6;
     --ion-color-step-950: #f2f2f2;
 
-    --ion-item-background: #000000;
+    --ion-item-background: var(--app-card-bg);
 
-    --ion-card-background: #1c1c1d;
+    --ion-card-background: var(--app-card-bg);
   }
 
   .ios ion-modal {
@@ -197,13 +245,13 @@
    */
 
   .md body {
-    --ion-background-color: #121212;
-    --ion-background-color-rgb: 18,18,18;
+    --ion-background-color: var(--app-bg-mid);
+    --ion-background-color-rgb: 18,26,43;
 
-    --ion-text-color: #ffffff;
-    --ion-text-color-rgb: 255,255,255;
+    --ion-text-color: var(--app-text-primary);
+    --ion-text-color-rgb: 230,237,255;
 
-    --ion-border-color: #222222;
+    --ion-border-color: var(--app-line-soft);
 
     --ion-color-step-50: #1e1e1e;
     --ion-color-step-100: #2a2a2a;
@@ -225,12 +273,12 @@
     --ion-color-step-900: #e7e7e7;
     --ion-color-step-950: #f3f3f3;
 
-    --ion-item-background: #1e1e1e;
+    --ion-item-background: var(--app-card-bg);
 
-    --ion-toolbar-background: #1f1f1f;
+    --ion-toolbar-background: var(--app-card-bg);
 
-    --ion-tab-bar-background: #1f1f1f;
+    --ion-tab-bar-background: var(--app-card-bg);
 
-    --ion-card-background: #1e1e1e;
+    --ion-card-background: var(--app-card-bg);
   }
 }

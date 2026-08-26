@@ -1,14 +1,16 @@
 :host {
-	--surface: #f4f8ff;
-	--text-primary: #112849;
-	--text-muted: #62749a;
+	--surface: var(--app-surface-soft, #f4f8ff);
+	--card-bg: var(--app-card-bg, #ffffff);
+	--line-soft: var(--app-line-soft, #dfe7f7);
+	--text-primary: var(--app-text-primary, #112849);
+	--text-muted: var(--app-text-secondary, #62749a);
 	display: block;
 }
 
 .signin-page {
 	--background:
-		radial-gradient(circle at 12% 10%, #dae8ff 0%, transparent 32%),
-		linear-gradient(180deg, #eef5ff 0%, #f8fbff 52%, #eef4ff 100%);
+		radial-gradient(circle at 12% 10%, color-mix(in srgb, var(--ion-color-primary) 16%, transparent) 0%, transparent 32%),
+		linear-gradient(180deg, var(--app-bg-top) 0%, var(--app-bg-mid) 52%, var(--app-bg-bottom) 100%);
 }
 
 .signin-page::part(scroll) {
@@ -84,7 +86,11 @@
 	max-width: 560px;
 	justify-self: center;
 	margin: 0;
-	background: transparent;
+	background: var(--card-bg);
+	border: 1px solid var(--line-soft);
+	border-radius: 16px;
+	padding: 12px;
+	box-shadow: 0 12px 28px rgba(17, 40, 74, 0.08);
 	transition: transform 0.24s ease;
 }
 
@@ -143,12 +149,12 @@
 	--inner-padding-end: 12px;
 	--border-radius: 0;
 	--color: var(--text-primary);
-	border-bottom: 1px solid #d3def1;
+	border-bottom: 1px solid var(--line-soft);
 }
 
 .input-item ion-input {
 	--color: var(--text-primary);
-	--placeholder-color: #7b8caf;
+	--placeholder-color: var(--text-muted);
 	--placeholder-opacity: 1;
 	color: var(--text-primary);
 }
@@ -174,6 +180,16 @@
 
 .btn-main {
 	min-height: 46px;
+}
+
+@media (prefers-color-scheme: dark) {
+	.formulary {
+		box-shadow: 0 18px 30px rgba(0, 0, 0, 0.35);
+	}
+
+	.brand-logo {
+		filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+	}
 }
 
 @media (min-width: 768px) {

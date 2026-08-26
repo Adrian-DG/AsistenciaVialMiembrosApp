@@ -24,3 +24,24 @@
 @import "~@ionic/angular/css/text-alignment.css";
 @import "~@ionic/angular/css/text-transformation.css";
 @import "~@ionic/angular/css/flex-utils.css";
+
+/* App-wide surface styling, shared by all pages */
+ion-content {
+	--background: linear-gradient(
+		180deg,
+		var(--app-bg-top) 0%,
+		var(--app-bg-mid) 50%,
+		var(--app-bg-bottom) 100%
+	);
+}
+
+ion-card {
+	background: var(--app-card-bg);
+	border: 1px solid var(--app-card-border);
+	box-shadow: 0 12px 28px rgba(17, 40, 74, 0.08);
+}
+
+ion-item {
+	--background: var(--app-card-bg);
+	--border-color: var(--app-line-soft);
+}

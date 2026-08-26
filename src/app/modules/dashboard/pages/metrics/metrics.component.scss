@@ -1,9 +1,11 @@
 :host {
-	--surface: #f6f8fc;
-	--card-bg: #ffffff;
-	--card-border: #d9e0ee;
-	--text-primary: #0f1f3d;
-	--text-secondary: #5b6a85;
+	--surface: var(--app-surface-soft, #f6f8fc);
+	--card-bg: var(--app-card-bg, #ffffff);
+	--card-border: var(--app-card-border, #d9e0ee);
+	--text-primary: var(--app-text-primary, #0f1f3d);
+	--text-secondary: var(--app-text-secondary, #5b6a85);
+	--line-soft: var(--app-line-soft, #dfe7f7);
+	--line-strong: var(--app-line-strong, #d5e2f8);
 	--shadow-soft: 0 10px 24px rgba(17, 31, 61, 0.07);
 	display: block;
 }
@@ -11,9 +13,9 @@
 .metrics-page {
 	--background: linear-gradient(
 		180deg,
-		#eef3fb 0%,
-		#f9fbff 42%,
-		#f4f7fd 100%
+		var(--app-bg-top) 0%,
+		var(--app-bg-mid) 42%,
+		var(--app-bg-bottom) 100%
 	);
 }
 
@@ -56,10 +58,10 @@
 }
 
 ion-accordion {
-	border: 1px solid #e2e8f4;
+	border: 1px solid var(--line-strong);
 	border-radius: 14px;
 	overflow: hidden;
-	background: #fbfcff;
+	background: var(--card-bg);
 }
 
 .tramo-item,
@@ -120,25 +122,25 @@ ion-badge {
 
 .tramo-content {
 	padding: 8px;
-	background: #f4f7fd;
-	border-top: 1px solid #e7edf8;
+	background: var(--surface);
+	border-top: 1px solid var(--line-soft);
 }
 
 .unidad-content {
 	padding: 6px;
-	border-top: 1px dashed #d4dded;
-	background: #ffffff;
+	border-top: 1px dashed var(--line-strong);
+	background: var(--card-bg);
 }
 
 .tipo-item {
 	--min-height: 48px;
 	border-radius: 10px;
-	border: 1px solid #e7edf8;
+	border: 1px solid var(--line-soft);
 	margin-bottom: 8px;
 
 	ion-label {
 		font-size: 0.9rem;
-		color: #1f2f4d;
+		color: var(--text-primary);
 	}
 }
 
@@ -156,7 +158,13 @@ ion-badge {
 
 .empty-state ion-icon {
 	font-size: 2.1rem;
-	color: #1f4ca3;
+	color: var(--ion-color-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+	:host {
+		--shadow-soft: 0 16px 30px rgba(0, 0, 0, 0.28);
+	}
 }
 
 .empty-state h3 {
