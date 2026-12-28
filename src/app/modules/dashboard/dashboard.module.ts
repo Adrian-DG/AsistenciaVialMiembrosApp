@@ -16,6 +16,7 @@ import { FilterPipe } from './pipes/filter.pipe';
 import { PreHospitalariaformComponent } from './pages/pre-hospitalariaform/pre-hospitalariaform.component';
 import { SignaturePadComponent } from './components/signature-pad/signature-pad.component';
 import { RescateFormComponent } from './pages/rescate-form/rescate-form.component';
+import { OptionPickerComponent } from './components/option-picker/option-picker.component';
 
 @NgModule({
 	declarations: [
@@ -30,6 +31,7 @@ import { RescateFormComponent } from './pages/rescate-form/rescate-form.componen
 		FilterPipe,
 		SignaturePadComponent,
 		RescateFormComponent,
+		OptionPickerComponent,
 	],
 	imports: [
 		CommonModule,

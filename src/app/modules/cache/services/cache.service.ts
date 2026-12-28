@@ -162,4 +162,19 @@ export class CacheService extends GenericService {
 			{ params: params }
 		);
 	}
+
+	getMunicipiosByProvincia(provinciaId: number) {
+		const params = new HttpParams().set('id', provinciaId);
+		return this.$http.get<IGenericEnum[]>(`${this.endPoint}/municipios`, {
+			params: params,
+		});
+	}
+
+	getTiposAsistenciaByCategoria(categoriaId: number) {
+		const params = new HttpParams().set('id', categoriaId);
+		return this.$http.get<IGenericEnum[]>(
+			`${this.endPoint}/TipoAsistencia`,
+			{ params: params }
+		);
+	}
 }

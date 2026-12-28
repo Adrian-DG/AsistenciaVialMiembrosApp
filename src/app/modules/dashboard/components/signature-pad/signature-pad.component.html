@@ -1,13 +1,27 @@
-<canvas class="canvas" #canvas style="touch-action: none"></canvas>
-<div class="col">
-	<ion-button expand="block" color="light" (click)="clear()"
-		>Borrar</ion-button
-	>
-	<ion-button
-		expand="block"
-		color="primary"
-		[disabled]="isCanvasBlank()"
-		(click)="save()"
-		>Guardar</ion-button
-	>
+<ion-header>
+	<ion-toolbar color="primary">
+		<ion-title>{{ titulo }}</ion-title>
+		<ion-buttons slot="end">
+			<ion-button (click)="cancelar.emit()">Cancelar</ion-button>
+		</ion-buttons>
+	</ion-toolbar>
+</ion-header>
+
+<div class="body">
+	<p class="hint">{{ instruccion }}</p>
+	<div class="sheet">
+		<canvas #canvas [attr.aria-label]="'Área para la ' + titulo"></canvas>
+		<div class="guide" aria-hidden="true"><span *ngIf="isEmpty">Firma aquí con el dedo</span></div>
+	</div>
+	<div class="tools">
+		<ion-button fill="clear" [disabled]="isEmpty" (click)="undo()">
+			<ion-icon slot="start" name="arrow-undo-outline"></ion-icon>Deshacer
+		</ion-button>
+		<ion-button fill="clear" color="danger" [disabled]="isEmpty" (click)="clear()">
+			<ion-icon slot="start" name="trash-outline"></ion-icon>Borrar todo
+		</ion-button>
+	</div>
+	<ion-button class="save" expand="block" size="large" [disabled]="isEmpty" (click)="save()">
+		Guardar firma
+	</ion-button>
 </div>
