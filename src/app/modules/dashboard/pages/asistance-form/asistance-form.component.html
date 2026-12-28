@@ -117,11 +117,6 @@
 			<div class="step-panel" *ngIf="currentStep === 2">
 				<fieldset class="section-fieldset">
 					<legend>Datos vehículo</legend>
-					<ion-item>
-						<ion-label>Escribir Marca y Modelo</ion-label>
-						<ion-toggle [(ngModel)]="hasVehicleInformation" slot="end"></ion-toggle>
-					</ion-item>
-
 					<form [formGroup]="vehiculoForm">
 						<ion-item fill="outline">
 							<ion-select formControlName="vehiculoTipoId" placeholder="Tipo de Vehiculo" #tipo>
@@ -142,39 +137,34 @@
 						</ion-item>
 
 						<ion-item (click)="_cache.getResource('VehiculoMarca')" fill="outline">
-							<ion-select formControlName="vehiculoMarcaId" placeholder="Seleccionar Marca" #marca>
-								<ion-select-option [value]="item.id" *ngFor="let item of (_cache.vehiculoMarca$ | async)?.sort()">{{
+							<ion-select formControlName="vehiculoMarcaId" placeholder="Seleccionar Marca">
+								<ion-select-option [value]="noListado">No aparece en la lista</ion-select-option>
+								<ion-select-option [value]="item.id" *ngFor="let item of _cache.vehiculoMarca$ | async">{{
 									item.nombre }}</ion-select-option>
 							</ion-select>
 						</ion-item>
 
-						<ion-item fill="outline" *ngIf="!hasVehicleInformation">
+						<ion-item fill="outline" *ngIf="isMarcaNoListada">
 							<ion-label>Marca (Escribir)</ion-label>
-							<ion-input formControlName="marcaTxt"></ion-input>
+							<ion-input formControlName="marcaTxt" [maxlength]="50"></ion-input>
 						</ion-item>
 
-						<ion-item (click)="
-								_cache.getDataOnIdFilters(
-									'VehiculoModelo',
-									tipo.value,
-									marca.value
-								)
-							" fill="outline">
-							<ion-select #modelo formControlName="vehiculoModeloId" placeholder="Seleccionar Modelo">
-								<ion-select-option [value]="item.id" *ngFor="let item of (_cache.vehiculoModelo$ | async)?.sort()">{{
+						<ion-item (click)="loadModelos()" fill="outline" *ngIf="!isMarcaNoListada">
+							<ion-select formControlName="vehiculoModeloId" placeholder="Seleccionar Modelo">
+								<ion-select-option [value]="noListado">No aparece en la lista</ion-select-option>
+								<ion-select-option [value]="item.id" *ngFor="let item of _cache.vehiculoModelo$ | async">{{
 									item.nombre }}</ion-select-option>
 							</ion-select>
 						</ion-item>
 
-						<ion-item *ngIf="!hasVehicleInformation" fill="outline">
+						<ion-item *ngIf="isModeloNoListado" fill="outline">
 							<ion-label>Modelo (Escribir)</ion-label>
-							<ion-input formControlName="modeloTxt"></ion-input>
+							<ion-input formControlName="modeloTxt" [maxlength]="50"></ion-input>
 						</ion-item>
 
 						<ion-item [counter]="true" fill="outline">
 							<ion-label>Placa</ion-label>
-							<ion-input formControlName="placa" [maxlength]="10"
-								[required]="hasVehicleInformation"></ion-input>
+							<ion-input formControlName="placa" [maxlength]="10"></ion-input>
 						</ion-item>
 					</form>
 				</fieldset>

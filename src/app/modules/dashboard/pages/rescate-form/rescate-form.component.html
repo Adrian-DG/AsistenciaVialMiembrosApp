@@ -209,7 +209,6 @@
 									<ion-select
 										formControlName="vehiculoTipoId"
 										placeholder="seleccione"
-										#tipo
 									>
 										<ion-select-option
 											*ngFor="let item of tiposList"
@@ -240,11 +239,14 @@
 									<ion-select
 										formControlName="vehiculoMarcaId"
 										placeholder="seleccione"
-										#marca
 									>
+										<ion-select-option [value]="noListado"
+											>No aparece en la
+											lista</ion-select-option
+										>
 										<ion-select-option
 											*ngFor="let item of marcasList"
-											[value]="item"
+											[value]="item.id"
 											>{{
 												item.nombre
 											}}</ion-select-option
@@ -252,36 +254,27 @@
 									</ion-select>
 								</ion-item>
 
-								<ion-item>
-									<ion-label>Marca</ion-label>
+								<ion-item *ngIf="isMarcaNoListada(i)">
+									<ion-label>Marca (Escribir)</ion-label>
 									<ion-input
-										placeholder="(opcional)"
 										formControlName="marcaTxt"
-										[value]="marca.value.nombre"
+										[maxlength]="50"
 									></ion-input>
 								</ion-item>
 
-								<ion-item
-									(click)="
-										_cache.getDataOnIdFilters(
-											'VehiculoModelo',
-											tipo.value,
-											marca.value
-										)
-									"
-								>
+								<ion-item *ngIf="!isMarcaNoListada(i)">
 									<ion-label>Modelo</ion-label>
 									<ion-select
 										formControlName="vehiculoModeloId"
 										placeholder="seleccione"
-										#modelo
 									>
+										<ion-select-option [value]="noListado"
+											>No aparece en la
+											lista</ion-select-option
+										>
 										<ion-select-option
-											*ngFor="
-												let item of _cache.vehiculoModelo$
-													| async
-											"
-											[value]="item"
+											*ngFor="let item of modelosList[i]"
+											[value]="item.id"
 											>{{
 												item.nombre
 											}}</ion-select-option
@@ -289,12 +282,11 @@
 									</ion-select>
 								</ion-item>
 
-								<ion-item>
-									<ion-label>Modelo</ion-label>
+								<ion-item *ngIf="isModeloNoListado(i)">
+									<ion-label>Modelo (Escribir)</ion-label>
 									<ion-input
-										placeholder="(opcional)"
 										formControlName="modeloTxt"
-										[value]="modelo.value.nombre"
+										[maxlength]="50"
 									></ion-input>
 								</ion-item>
 

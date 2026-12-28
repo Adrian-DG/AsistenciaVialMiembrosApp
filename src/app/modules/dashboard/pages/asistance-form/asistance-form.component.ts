@@ -21,11 +21,14 @@ import {
 	VehicleColors,
 } from '../../constants/app.const';
 import { Router } from '@angular/router';
-import { BehaviorSubject, finalize } from 'rxjs';
+import { BehaviorSubject, distinctUntilChanged, finalize } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { generateRequestId } from 'src/app/utils/request-id.util';
 import { ICreateAsistenciaResponse } from '../../interfaces/icreate-asistencia-response';
+
+// Valor de la opcion "No aparece en la lista" en los selectores de marca y modelo.
+const NO_LISTADO = -1;
 
 @Component({
 	selector: 'app-asistance-form',
@@ -40,7 +43,7 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 
 	wantPictures: boolean = false;
 	hasPersonalInformation = true;
-	hasVehicleInformation = true;
+	readonly noListado = NO_LISTADO;
 	formSteps: string[] = [
 		'Quien Reporta',
 		'Datos ciudadano',
@@ -81,6 +84,18 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			this.ciudadanoForm.valid &&
 			this.vehiculoForm.valid &&
 			this.ubicacionForm.valid
+		);
+	}
+
+	get isMarcaNoListada(): boolean {
+		return this.vehiculoForm.value.vehiculoMarcaId === NO_LISTADO;
+	}
+
+	// Una marca que no esta en el catalogo tampoco tiene modelos para elegir.
+	get isModeloNoListado(): boolean {
+		return (
+			this.isMarcaNoListada ||
+			this.vehiculoForm.value.vehiculoModeloId === NO_LISTADO
 		);
 	}
 
@@ -177,7 +192,64 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 	}
 
 	async ngOnInit(): Promise<void> {
+		this.watchVehiculoSelection();
 		void this.getCurrentPosition();
+	}
+
+	private watchVehiculoSelection(): void {
+		const { vehiculoTipoId, vehiculoMarcaId, vehiculoModeloId } =
+			this.vehiculoForm.controls;
+
+		// Los modelos dependen de la marca y del tipo: al cambiar cualquiera de los dos,
+		// el modelo elegido antes deja de ser valido.
+		[vehiculoTipoId, vehiculoMarcaId].forEach((control) =>
+			control.valueChanges.pipe(distinctUntilChanged()).subscribe(() => {
+				if (vehiculoModeloId.value > 0) {
+					vehiculoModeloId.setValue(0);
+				}
+				this.loadModelos();
+			}),
+		);
+
+		vehiculoMarcaId.valueChanges
+			.pipe(distinctUntilChanged())
+			.subscribe((id) => this.toggleTextoLibre('marcaTxt', id === NO_LISTADO));
+
+		vehiculoModeloId.valueChanges
+			.pipe(distinctUntilChanged())
+			.subscribe((id) => this.toggleTextoLibre('modeloTxt', id === NO_LISTADO));
+	}
+
+	loadModelos(): void {
+		const { vehiculoTipoId, vehiculoMarcaId } = this.vehiculoForm.controls;
+
+		if (vehiculoMarcaId.value > 0) {
+			this._cache.getDataOnIdFilters(
+				'VehiculoModelo',
+				vehiculoTipoId.value ?? 0,
+				vehiculoMarcaId.value,
+			);
+		}
+	}
+
+	private toggleTextoLibre(
+		field: 'marcaTxt' | 'modeloTxt',
+		isRequired: boolean,
+	): void {
+		const control = this.vehiculoForm.controls[field];
+
+		// La marca debe tener al menos una letra; un modelo puede ser solo numeros (ej. 208).
+		control.setValidators(
+			isRequired
+				? [
+						Validators.required,
+						Validators.pattern(
+							field === 'marcaTxt' ? /[A-Za-zÀ-ÿ]/ : /[A-Za-zÀ-ÿ0-9]/,
+						),
+					]
+				: null,
+		);
+		control.updateValueAndValidity();
 	}
 
 	async getCurrentPosition(): Promise<void> {
@@ -332,11 +404,30 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			vehiculoColorId: 'Color',
 			vehiculoMarcaId: 'Marca',
 			vehiculoModeloId: 'Modelo',
+			colorTxt: 'Color (escrito)',
+			marcaTxt: 'Marca (escrita)',
+			modeloTxt: 'Modelo (escrito)',
 			provinciaId: 'Provincia',
 			municipioId: 'Municipio',
 		};
 
 		return mapper[field] ?? field;
+	}
+
+	// Campos que no se muestran con la seleccion actual: no se reportan como vacios.
+	private isHiddenField(field: string): boolean {
+		switch (field) {
+			case 'colorTxt':
+				return this.vehiculoForm.value.vehiculoColorId !== 1;
+			case 'marcaTxt':
+				return !this.isMarcaNoListada;
+			case 'modeloTxt':
+				return !this.isModeloNoListado;
+			case 'vehiculoModeloId':
+				return this.isMarcaNoListada;
+			default:
+				return false;
+		}
 	}
 
 	private getInvalidFieldNames(): string[] {
@@ -350,6 +441,10 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 		// This keeps the confirmation message aligned with both empty required fields and invalid formats.
 		formControls.forEach((controls) => {
 			Object.keys(controls).forEach((key) => {
+				if (this.isHiddenField(key)) {
+					return;
+				}
+
 				const control = controls[key];
 				if (
 					control.value === '' ||
@@ -436,20 +531,11 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 
 	private appendMissingInformationNotes(
 		currentComment: string,
-		marcaTxt: string,
-		modeloTxt: string,
 	): string {
 		let comment = currentComment;
 
 		if (!this.hasPersonalInformation) {
 			comment += ' \n-No se tienen los datos personales del ciudadano.\n';
-		}
-
-		if (!this.hasVehicleInformation) {
-			comment += ` \n-No se tienen los datos del vehículo.\n
-				   Marca: ${marcaTxt}\n
-				   Modelo: ${modeloTxt}\n
-				`;
 		}
 
 		return comment;
@@ -509,11 +595,8 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			this.ubicacionForm.value;
 
 		const comentarioBase = this.buildComentarioBase(identificacion);
-		const comentarioFinal = this.appendMissingInformationNotes(
-			comentarioBase,
-			marcaTxt,
-			modeloTxt,
-		);
+		const comentarioFinal =
+			this.appendMissingInformationNotes(comentarioBase);
 		const tiempoActual = this.getMyCountryDateTime();
 
 		return {
@@ -528,8 +611,13 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			// vehiculo
 			vehiculoColorId,
 			vehiculoTipoId,
-			vehiculoMarcaId,
-			vehiculoModeloId,
+			// Si no estan en la lista se envia 0 y el texto: el servidor los compara con
+			// el catalogo y los crea si no existen.
+			vehiculoMarcaId: vehiculoMarcaId > 0 ? vehiculoMarcaId : 0,
+			vehiculoModeloId:
+				!this.isMarcaNoListada && vehiculoModeloId > 0
+					? vehiculoModeloId
+					: 0,
 			placa,
 			// ubicacion
 			provinciaId,
@@ -543,8 +631,8 @@ export class AsistanceFormComponent implements OnInit, ComponentCanDeactivate {
 			imagenes: this.imagenes64,
 			fueCompletada: this.fueCompletada,
 			colorTxt,
-			marcaTxt,
-			modeloTxt,
+			marcaTxt: this.isMarcaNoListada ? (marcaTxt ?? '').trim() : '',
+			modeloTxt: this.isModeloNoListado ? (modeloTxt ?? '').trim() : '',
 			solicitoApoyo: this.solicitoApoyo,
 			unidadAlfaId: this.unidadAlfaId ?? 0,
 			tiempoLlegada: this.tiempoLlegada,
