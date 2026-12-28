@@ -21,6 +21,7 @@ log.txt
 # Ionic
 /.ionic
 /www
+/www-dev
 /platforms
 /plugins
 

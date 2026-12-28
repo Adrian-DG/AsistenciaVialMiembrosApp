@@ -1,5 +1,19 @@
 {
   "projects": {
-    "default": "asistenciavialmiembropwa"
+    "default": "asistenciavialmiembropwa",
+    "production": "asistenciavialmiembropwa",
+    "development": "asistenciavialpwa-dev"
+  },
+  "targets": {
+    "asistenciavialmiembropwa": {
+      "hosting": {
+        "production": ["asistenciavialmiembropwa"]
+      }
+    },
+    "asistenciavialpwa-dev": {
+      "hosting": {
+        "development": ["asistenciavialpwa-dev"]
+      }
+    }
   }
 }
