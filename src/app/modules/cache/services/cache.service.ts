@@ -1,10 +1,31 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, map } from 'rxjs';
+import {
+	BehaviorSubject,
+	EMPTY,
+	Observable,
+	catchError,
+	concat,
+	distinctUntilChanged,
+	firstValueFrom,
+	from,
+	map,
+	of,
+	switchMap,
+} from 'rxjs';
+import { Storage } from '@ionic/storage-angular';
+import { SIN_SPINNER } from 'src/app/interceptors/loading.interceptor';
 import { GenericService } from '../../generic/services/generic.service';
 import { IGenericEnum } from '../interfaces/igeneric-enum';
 import { prepararOpciones } from 'src/app/utils/catalogo.util';
 import { AlertController } from '@ionic/angular';
+
+type Filtros = Record<string, number>;
+
+const CLAVE_PRECARGA = '_precarga';
+const VIGENCIA_PRECARGA_MS = 24 * 60 * 60 * 1000;
+// Accidente y asistencia.
+const CATEGORIAS = [1, 2];
 
 @Injectable({
 	providedIn: 'root',
@@ -48,6 +69,9 @@ export class CacheService extends GenericService {
 
 	private unidadesSource = new BehaviorSubject<IGenericEnum[]>([]);
 	public unidades$ = this.unidadesSource.asObservable();
+
+	private catalogos?: Promise<Storage>;
+	private precargando = false;
 
 	private readonly sources = {
 		VehiculoTipo: (value: IGenericEnum[]) =>
@@ -152,30 +176,135 @@ export class CacheService extends GenericService {
 			);
 	}
 
-	getMarcas() {
-		return this.$http.get<IGenericEnum[]>(`${this.endPoint}/VehiculoMarca`);
+	getMarcas(): Observable<IGenericEnum[]> {
+		return this.getCatalogo('VehiculoMarca');
 	}
 
-	getModelosByMarca(marcaId: number, tipo: number) {
-		const params = new HttpParams().set('tipo', tipo).set('marca', marcaId);
-		return this.$http.get<IGenericEnum[]>(
-			`${this.endPoint}/VehiculoModelo`,
-			{ params: params }
+	getModelosByMarca(
+		marcaId: number,
+		tipo: number
+	): Observable<IGenericEnum[]> {
+		return this.getCatalogo('VehiculoModelo', { tipo, marca: marcaId });
+	}
+
+	getMunicipiosByProvincia(provinciaId: number): Observable<IGenericEnum[]> {
+		return this.getCatalogo('municipios', { id: provinciaId });
+	}
+
+	getTiposAsistenciaByCategoria(
+		categoriaId: number
+	): Observable<IGenericEnum[]> {
+		return this.getCatalogo('TipoAsistencia', { id: categoriaId });
+	}
+
+	/**
+	 * Descarga, como mucho una vez al dia, las listas que hacen falta para registrar una
+	 * asistencia sin conexion. Los modelos no se incluyen porque son demasiados: se
+	 * guardan los que se van consultando.
+	 */
+	async precargar(provinciaIds: number[]): Promise<void> {
+		if (this.precargando) {
+			return;
+		}
+
+		this.precargando = true;
+		try {
+			const storage = await this.abrirCatalogos();
+			const ultima = (await storage.get(CLAVE_PRECARGA)) ?? 0;
+			if (Date.now() - ultima < VIGENCIA_PRECARGA_MS) {
+				return;
+			}
+
+			// De una en una, para no competir con lo que el agente este haciendo.
+			await this.descargar('VehiculoMarca');
+			for (const id of CATEGORIAS) {
+				await this.descargar('TipoAsistencia', { id });
+			}
+			for (const id of provinciaIds) {
+				await this.descargar('municipios', { id });
+			}
+			await storage.set(CLAVE_PRECARGA, Date.now());
+		} catch {
+			// Sin conexion o sin espacio: se intenta de nuevo al volver al inicio.
+		} finally {
+			this.precargando = false;
+		}
+	}
+
+	/**
+	 * Emite primero la lista guardada en el telefono y despues la del servidor, si
+	 * cambio. Solo falla cuando no hay ninguna de las dos.
+	 */
+	private getCatalogo(
+		recurso: string,
+		filtros: Filtros = {}
+	): Observable<IGenericEnum[]> {
+		return from(this.leer(recurso, filtros)).pipe(
+			switchMap((guardada) => {
+				const servidor$ = from(this.descargar(recurso, filtros));
+				return guardada
+					? concat(
+							of(guardada),
+							servidor$.pipe(catchError(() => EMPTY))
+					  )
+					: servidor$;
+			}),
+			distinctUntilChanged(
+				(a, b) => JSON.stringify(a) === JSON.stringify(b)
+			)
 		);
 	}
 
-	getMunicipiosByProvincia(provinciaId: number) {
-		const params = new HttpParams().set('id', provinciaId);
-		return this.$http.get<IGenericEnum[]>(`${this.endPoint}/municipios`, {
-			params: params,
-		});
+	private async descargar(
+		recurso: string,
+		filtros: Filtros = {}
+	): Promise<IGenericEnum[]> {
+		const data = await firstValueFrom(
+			this.$http.get<IGenericEnum[]>(`${this.endPoint}/${recurso}`, {
+				params: new HttpParams({ fromObject: filtros }),
+				// Los selectores ya muestran su propio indicador de carga.
+				context: new HttpContext().set(SIN_SPINNER, true),
+			})
+		);
+
+		try {
+			const storage = await this.abrirCatalogos();
+			await storage.set(this.getClave(recurso, filtros), data);
+		} catch {
+			// Guardarla es opcional: la lista ya se puede usar.
+		}
+		return data;
 	}
 
-	getTiposAsistenciaByCategoria(categoriaId: number) {
-		const params = new HttpParams().set('id', categoriaId);
-		return this.$http.get<IGenericEnum[]>(
-			`${this.endPoint}/TipoAsistencia`,
-			{ params: params }
-		);
+	private async leer(
+		recurso: string,
+		filtros: Filtros
+	): Promise<IGenericEnum[] | null> {
+		try {
+			const storage = await this.abrirCatalogos();
+			const data = await storage.get(this.getClave(recurso, filtros));
+			// Una lista vacia no sirve de respaldo.
+			return data?.length ? data : null;
+		} catch {
+			return null;
+		}
+	}
+
+	private getClave(recurso: string, filtros: Filtros): string {
+		return [recurso, ...Object.values(filtros)].join('|');
+	}
+
+	private abrirCatalogos(): Promise<Storage> {
+		// Base propia: cerrar sesion vacia la de AuthService.
+		this.catalogos ??= new Storage({
+			name: 'sigav_catalogos',
+			storeName: 'catalogos',
+		})
+			.create()
+			.catch((error) => {
+				this.catalogos = undefined;
+				throw error;
+			});
+		return this.catalogos;
 	}
 }

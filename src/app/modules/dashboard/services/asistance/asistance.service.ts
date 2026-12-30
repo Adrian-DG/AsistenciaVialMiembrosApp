@@ -77,18 +77,25 @@ export class AsistanceService extends GenericService {
 		);
 	}
 
-	getAsistenciasUnidad(ficha: string, estatus: number): void {
+	// silencioso: actualiza en segundo plano, sin tapar la pantalla ni avisar si falla.
+	getAsistenciasUnidad(
+		ficha: string,
+		estatus: number,
+		silencioso = false,
+	): void {
 		const params = new HttpParams()
 			.set('ficha', ficha)
 			.set('estatusAsistencia', estatus);
 		this.$http
 			.get<IAsistenciaViewModel[]>(`${this.endPoint}/all/filterBy`, {
 				params: params,
+				context: new HttpContext().set(SIN_SPINNER, silencioso),
 			})
 			.subscribe({
 				next: (data: IAsistenciaViewModel[]) =>
 					this.asistenciasSource.next(data),
 				error: () =>
+					silencioso ||
 					this.notifyRequestError(
 						'Asistencias',
 						'No fue posible obtener las asistencias de la unidad.',
@@ -96,16 +103,21 @@ export class AsistanceService extends GenericService {
 			});
 	}
 
-	getTotalAsistenciasUnidad(unidadMiembroId: number): void {
+	getTotalAsistenciasUnidad(
+		unidadMiembroId: number,
+		silencioso = false,
+	): void {
 		const params = new HttpParams().set('unidadMiembroId', unidadMiembroId);
 		this.$http
 			.get<IContadorAsistenciaViewModel>(`${this.endPoint}/contador`, {
 				params: params,
+				context: new HttpContext().set(SIN_SPINNER, silencioso),
 			})
 			.subscribe({
 				next: (data: IContadorAsistenciaViewModel) =>
 					this.contadorAsistenciasSource.next(data),
 				error: () =>
+					silencioso ||
 					this.notifyRequestError(
 						'Contador',
 						'No fue posible obtener el total de asistencias.',

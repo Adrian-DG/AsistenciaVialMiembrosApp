@@ -4,7 +4,8 @@ import { IMemberUnitInfo } from '../../interfaces/imember-unit-info';
 import { AsistanceService } from '../../services/asistance/asistance.service';
 import { AsistenciasPendientesService } from '../../services/pendientes/asistencias-pendientes.service';
 import { IUpdateStatusUnit } from '../../interfaces/iupdate-status-unit';
-import { PerteneceA } from '../../constants/app.const';
+import { CacheService } from 'src/app/modules/cache/services/cache.service';
+import { PerteneceA, ProvinciasArray } from '../../constants/app.const';
 import { ILoginUnitResponse } from 'src/app/modules/auth/interfaces/ilogin-unit-response';
 import { Subscription } from 'rxjs';
 
@@ -28,17 +29,19 @@ export class IndexComponent implements OnInit, AfterViewInit, OnDestroy {
 		private _auth: AuthService,
 		public _asistencias: AsistanceService,
 		public _pendientes: AsistenciasPendientesService,
+		private _cache: CacheService,
 	) {}
 
 	ngOnInit() {
 		this.initUserData();
 		this.enviadaSubscription = this._pendientes.enviada$.subscribe(() =>
-			this.refresh(),
+			this.refresh(true),
 		);
 	}
 
 	ionViewWillEnter(): void {
 		void this._pendientes.procesar();
+		void this._cache.precargar(ProvinciasArray.map(({ id }) => id));
 	}
 
 	ngOnDestroy(): void {
@@ -106,16 +109,18 @@ export class IndexComponent implements OnInit, AfterViewInit, OnDestroy {
 			});
 	}
 
-	refresh(): void {
+	refresh(silencioso = false): void {
 		if (this.infoUser?.ficha && this.infoUser.unidadMiembroId) {
 			// this._asistencias.confirmUnidadEstatus(this.infoUser?.ficha)
 			this._asistencias.getTotalAsistenciasUnidad(
 				this.infoUser?.unidadMiembroId,
+				silencioso,
 			);
 
 			this._asistencias.getAsistenciasUnidad(
 				this.infoUser?.ficha.toString(),
 				this.estatusAsistenciaSelected,
+				silencioso,
 			);
 		}
 	}
