@@ -296,15 +296,18 @@ export class CacheService extends GenericService {
 
 	private abrirCatalogos(): Promise<Storage> {
 		// Base propia: cerrar sesion vacia la de AuthService.
-		this.catalogos ??= new Storage({
-			name: 'sigav_catalogos',
-			storeName: 'catalogos',
-		})
-			.create()
-			.catch((error) => {
-				this.catalogos = undefined;
-				throw error;
-			});
+		// Sin '??=': los WebView anteriores a Chrome 85 no lo entienden y la app no abriria.
+		if (!this.catalogos) {
+			this.catalogos = new Storage({
+				name: 'sigav_catalogos',
+				storeName: 'catalogos',
+			})
+				.create()
+				.catch((error) => {
+					this.catalogos = undefined;
+					throw error;
+				});
+		}
 		return this.catalogos;
 	}
 }

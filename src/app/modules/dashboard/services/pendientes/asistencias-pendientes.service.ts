@@ -206,10 +206,13 @@ export class AsistenciasPendientesService {
 	}
 
 	private preparar(): Promise<void> {
-		this.lista ??= this.abrir().catch((error) => {
-			this.lista = undefined;
-			throw error;
-		});
+		// Sin '??=': los WebView anteriores a Chrome 85 no lo entienden y la app no abriria.
+		if (!this.lista) {
+			this.lista = this.abrir().catch((error) => {
+				this.lista = undefined;
+				throw error;
+			});
+		}
 		return this.lista;
 	}
 
