@@ -158,6 +158,23 @@ small,
 		font-weight: 700;
 	}
 
+	// Color segun la prioridad: rojo para emergencias, verde para lo rutinario.
+	&.high {
+		--tono: #c62839;
+	}
+
+	&.low {
+		--tono: #1f7a3d;
+	}
+
+	&.high input:checked + span,
+	&.low input:checked + span {
+		border-color: var(--tono);
+		box-shadow: none;
+		background: var(--tono);
+		color: #ffffff;
+	}
+
 	input:focus-visible + span {
 		outline: 2px solid var(--ion-color-primary);
 		outline-offset: 2px;
