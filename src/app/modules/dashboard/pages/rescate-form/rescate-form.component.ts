@@ -15,6 +15,7 @@ import {
 import { distinctUntilChanged, merge } from 'rxjs';
 import { FormBuilder, FormControl, FormGroup } from '@angular/forms';
 import { IGenericEnum } from 'src/app/modules/cache/interfaces/igeneric-enum';
+import { prepararOpciones } from 'src/app/utils/catalogo.util';
 
 // Valor de la opcion "No aparece en la lista" en los selectores de marca y modelo.
 const NO_LISTADO = -1;
@@ -31,9 +32,9 @@ export class RescateFormComponent implements OnInit {
 		private $fb: FormBuilder
 	) {}
 
-	proviciasList = ProvinciasArray;
-	coloresList = VehicleColors;
-	tiposList = VehicleTypesArray;
+	proviciasList = prepararOpciones(ProvinciasArray);
+	coloresList = prepararOpciones(VehicleColors);
+	tiposList = prepararOpciones(VehicleTypesArray);
 	marcasList!: IGenericEnum[];
 	modelosList: IGenericEnum[][] = [];
 	readonly noListado = NO_LISTADO;
@@ -76,7 +77,7 @@ export class RescateFormComponent implements OnInit {
 	getMarcas() {
 		this._cache
 			.getMarcas()
-			.subscribe((data: IGenericEnum[]) => (this.marcasList = data));
+			.subscribe((data: IGenericEnum[]) => (this.marcasList = prepararOpciones(data)));
 	}
 
 	private watchVehiculoSelection(index: number): void {
@@ -144,7 +145,7 @@ export class RescateFormComponent implements OnInit {
 					vehiculoMarcaId.value === marcaId &&
 					(vehiculoTipoId.value ?? 0) === tipoId
 				) {
-					this.modelosList[index] = data;
+					this.modelosList[index] = prepararOpciones(data);
 				}
 			});
 	}

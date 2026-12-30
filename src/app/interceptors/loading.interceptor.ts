@@ -5,9 +5,13 @@ import {
 	HttpEvent,
 	HttpInterceptor,
 	HttpErrorResponse,
+	HttpContextToken,
 } from '@angular/common/http';
 import { Observable, catchError, filter, finalize, throwError } from 'rxjs';
 import { SpinnerService } from '../modules/generic/services/spinner/spinner.service';
+
+/** Marca las solicitudes que no deben bloquear la pantalla mientras se completan. */
+export const SIN_SPINNER = new HttpContextToken<boolean>(() => false);
 
 @Injectable()
 export class LoadingInterceptor implements HttpInterceptor {
@@ -17,6 +21,10 @@ export class LoadingInterceptor implements HttpInterceptor {
 		request: HttpRequest<unknown>,
 		next: HttpHandler
 	): Observable<HttpEvent<unknown>> {
+		if (request.context.get(SIN_SPINNER)) {
+			return next.handle(request);
+		}
+
 		this._spinner.showLoading(true);
 		return next.handle(request).pipe(
 			finalize(() => {

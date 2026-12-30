@@ -1,0 +1,53 @@
+<button type="button" class="picker" [class.invalid]="invalid" [class.custom]="esNoListado" [disabled]="disabled || bloqueado" aria-haspopup="dialog"
+	[attr.aria-label]="label + ': ' + (selectedName || placeholder)" (click)="open()">
+	<ion-icon *ngIf="esNoListado" name="create-outline" aria-hidden="true"></ion-icon>
+	<span class="text" [class.placeholder]="!selectedName">{{ selectedName || placeholder }}<small *ngIf="esNoListado">Escríbelo
+			en el campo de abajo</small></span>
+	<ion-spinner *ngIf="loading; else flecha" name="crescent"></ion-spinner>
+	<ng-template #flecha><ion-icon name="chevron-down" aria-hidden="true"></ion-icon></ng-template>
+</button>
+
+<ion-modal [isOpen]="isOpen" (didDismiss)="close()">
+	<ng-template>
+		<ion-header>
+			<ion-toolbar color="primary">
+				<ion-title>{{ placeholder }}</ion-title>
+				<ion-buttons slot="end">
+					<ion-button (click)="close()">Cerrar</ion-button>
+				</ion-buttons>
+			</ion-toolbar>
+			<ion-toolbar *ngIf="opciones.length > 0">
+				<ion-searchbar [(ngModel)]="search" [debounce]="100" [placeholder]="'Buscar ' + label.toLowerCase()"
+					[attr.aria-label]="'Buscar ' + label.toLowerCase()"></ion-searchbar>
+			</ion-toolbar>
+		</ion-header>
+		<ion-content>
+			<ion-list lines="full">
+				<ion-item button [detail]="false" *ngIf="fixedOption as fija" (click)="selectNoListado(fija)">
+					<ion-icon slot="start" name="create-outline" color="primary"></ion-icon>
+					<ion-label color="primary" class="ion-text-wrap">{{ search.trim() ? 'Escribir "' + search.trim() + '"' :
+						fija.nombre }}</ion-label>
+					<ion-icon slot="end" name="checkmark" color="primary" *ngIf="value === fija.id"></ion-icon>
+				</ion-item>
+				<ion-item button [detail]="false" *ngFor="let item of filteredOptions; trackBy: trackById"
+					(click)="select(item)">
+					<ion-label class="ion-text-wrap">{{ item.nombre }}</ion-label>
+					<ion-icon slot="end" name="checkmark" color="primary" *ngIf="value === item.id"></ion-icon>
+				</ion-item>
+			</ion-list>
+
+			<div class="state" *ngIf="loading">
+				<ion-spinner name="crescent"></ion-spinner>
+				<p>Cargando opciones...</p>
+			</div>
+			<div class="state" *ngIf="!loading && error">
+				<p>No se pudieron cargar las opciones. Revisa la conexión.</p>
+				<ion-button fill="outline" (click)="reload.emit()">Reintentar</ion-button>
+			</div>
+			<div class="state" *ngIf="!loading && !error && filteredOptions.length === 0">
+				<p>{{ search ? '"' + search.trim() + '" no está en la lista.' : 'No hay opciones registradas.' }}</p>
+				<p>{{ fixedOption ? 'Usa la opción de arriba para escribirlo.' : search ? 'Revisa cómo está escrito.' : '' }}</p>
+			</div>
+		</ion-content>
+	</ng-template>
+</ion-modal>

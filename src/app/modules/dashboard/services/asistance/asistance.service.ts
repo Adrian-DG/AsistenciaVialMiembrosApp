@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { SIN_SPINNER } from 'src/app/interceptors/loading.interceptor';
 import { GenericService } from '../../../generic/services/generic.service';
 import { IAsistanceCreate } from '../../interfaces/iasistance-create';
 import { IAsistenciaViewModel } from '../../interfaces/iasistencia-view-model';
@@ -57,30 +58,11 @@ export class AsistanceService extends GenericService {
 		this.endPoint += '/asistencias';
 	}
 
-	private getNextStorageIndex(): string {
-		const numericKeys = Object.keys(localStorage)
-			.filter((key) => /^\d+$/.test(key))
-			.map((key) => Number(key));
-
-		if (numericKeys.length === 0) {
-			return '0';
-		}
-
-		return (Math.max(...numericKeys) + 1).toString();
-	}
-
 	private notifyRequestError(title: string, message: string): void {
 		void this.generateRequestResultAlert(
 			title,
 			'Ocurrio un error',
 			message,
-		);
-	}
-
-	saveAsistanceToStorage(asistance: IAsistanceCreate) {
-		localStorage.setItem(
-			this.getNextStorageIndex(),
-			JSON.stringify(asistance),
 		);
 	}
 
@@ -90,21 +72,30 @@ export class AsistanceService extends GenericService {
 		return this.$http.post<ICreateAsistenciaResponse>(
 			`${this.endPoint}/create`,
 			model,
+			// Puede seguir en segundo plano: no debe tapar la pantalla.
+			{ context: new HttpContext().set(SIN_SPINNER, true) },
 		);
 	}
 
-	getAsistenciasUnidad(ficha: string, estatus: number): void {
+	// silencioso: actualiza en segundo plano, sin tapar la pantalla ni avisar si falla.
+	getAsistenciasUnidad(
+		ficha: string,
+		estatus: number,
+		silencioso = false,
+	): void {
 		const params = new HttpParams()
 			.set('ficha', ficha)
 			.set('estatusAsistencia', estatus);
 		this.$http
 			.get<IAsistenciaViewModel[]>(`${this.endPoint}/all/filterBy`, {
 				params: params,
+				context: new HttpContext().set(SIN_SPINNER, silencioso),
 			})
 			.subscribe({
 				next: (data: IAsistenciaViewModel[]) =>
 					this.asistenciasSource.next(data),
 				error: () =>
+					silencioso ||
 					this.notifyRequestError(
 						'Asistencias',
 						'No fue posible obtener las asistencias de la unidad.',
@@ -112,16 +103,21 @@ export class AsistanceService extends GenericService {
 			});
 	}
 
-	getTotalAsistenciasUnidad(unidadMiembroId: number): void {
+	getTotalAsistenciasUnidad(
+		unidadMiembroId: number,
+		silencioso = false,
+	): void {
 		const params = new HttpParams().set('unidadMiembroId', unidadMiembroId);
 		this.$http
 			.get<IContadorAsistenciaViewModel>(`${this.endPoint}/contador`, {
 				params: params,
+				context: new HttpContext().set(SIN_SPINNER, silencioso),
 			})
 			.subscribe({
 				next: (data: IContadorAsistenciaViewModel) =>
 					this.contadorAsistenciasSource.next(data),
 				error: () =>
+					silencioso ||
 					this.notifyRequestError(
 						'Contador',
 						'No fue posible obtener el total de asistencias.',

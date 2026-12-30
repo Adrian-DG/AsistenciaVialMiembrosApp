@@ -14,6 +14,7 @@ import { AlertController, ToastController } from '@ionic/angular';
 
 import { JwtHelperService } from '@auth0/angular-jwt';
 import { SpinnerService } from '../../generic/services/spinner/spinner.service';
+import { LocationService } from '../../generic/services/location/location.service';
 import { TokenService } from './token.service';
 import { IUpdateStatusUnit } from '../../dashboard/interfaces/iupdate-status-unit';
 
@@ -37,7 +38,8 @@ export class AuthService extends GenericService {
 		private _toast: ToastController,
 		private _jwt: JwtHelperService,
 		private _spinner: SpinnerService,
-		private _token: TokenService
+		private _token: TokenService,
+		private _location: LocationService
 	) {
 		super($http, _alert);
 		this.initStorage();
@@ -226,9 +228,20 @@ export class AuthService extends GenericService {
 					this.saveToStorage(response).then(() => {
 						console.log('to dashboard');
 						this.$router.navigate(['dashboard']);
+						void this.requestLocationPermission();
 					});
 				}
 			});
+	}
+
+	// Se pide al iniciar sesion para que el permiso ya este dado cuando el agente registre
+	// su llegada. No bloquea la entrada a la aplicacion.
+	private async requestLocationPermission(): Promise<void> {
+		if (!(await this._location.requestPermission())) {
+			await this.showToast(
+				'Activa el permiso de ubicación en los ajustes del teléfono para registrar dónde atiendes cada asistencia.'
+			);
+		}
 	}
 
 	async logout(ficha: IUpdateStatusUnit): Promise<void> {

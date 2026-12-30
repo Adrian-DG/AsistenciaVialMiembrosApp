@@ -38,6 +38,7 @@ export const VehicleColors: IGenericEnum[] = [
 	{ id: 12, nombre: 'Rojo Vino' },
 	{ id: 13, nombre: 'Verde' },
 	{ id: 14, nombre: 'Morado' },
+	{ id: 15, nombre: 'Dorado' },
 ];
 
 export const ProvinciasArray: IGenericEnum[] = [

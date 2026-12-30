@@ -1,0 +1,62 @@
+.picker {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	min-height: 50px;
+	padding: 10px 14px;
+	border: 1px solid var(--app-line-strong);
+	border-radius: 12px;
+	background: var(--app-card-bg);
+	color: var(--app-text-primary);
+	font: inherit;
+	font-size: 1rem;
+	text-align: left;
+
+	&:focus-visible {
+		outline: 2px solid var(--ion-color-primary);
+		outline-offset: 1px;
+	}
+
+	.text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	small {
+		display: block;
+		color: var(--app-text-secondary);
+	}
+
+	// Dato que no esta en la lista y se escribe a mano.
+	&.custom {
+		border: 1px dashed var(--ion-color-primary);
+	}
+
+	&:disabled {
+		opacity: 0.55;
+	}
+
+	&.invalid {
+		border-color: var(--ion-color-danger);
+	}
+
+	ion-icon,
+	ion-spinner {
+		flex-shrink: 0;
+		width: 18px;
+		height: 18px;
+		color: var(--app-text-secondary);
+	}
+}
+
+.placeholder {
+	color: var(--app-text-secondary);
+}
+
+.state {
+	padding: 24px;
+	text-align: center;
+	color: var(--app-text-secondary);
+}

@@ -57,106 +57,81 @@
 
 			<fieldset>
 				<legend>Datos Vehículo</legend>
-				<ion-item>
-					<ion-select
-						[value]="asistenciaObject.vehiculoTipoId"
+				<div class="field">
+					<span class="label">Tipo de vehículo</span>
+					<app-option-picker
+						label="Tipo de vehículo"
+						placeholder="Escoge un tipo de vehículo"
+						[options]="tipoVehiculosArray"
 						[(ngModel)]="asistenciaObject.vehiculoTipoId"
-						placeholder="Tipo de Vehiculo"
-						#tipo
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of tipoVehiculosArray"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
-
-				<ion-item>
-					<ion-select
-						[value]="asistenciaObject.vehiculoColorId"
+						(ngModelChange)="onVehiculoChange()"
+					></app-option-picker>
+				</div>
+				<div class="field">
+					<span class="label">Color</span>
+					<app-option-picker
+						label="Color"
+						placeholder="Escoge un color"
+						[options]="coloresVehiculosArray"
 						[(ngModel)]="asistenciaObject.vehiculoColorId"
-						placeholder="Seleccionar Color"
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of coloresVehiculosArray"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
-				<ion-item (click)="_cache.getResource('VehiculoMarca')">
-					<ion-select
-						[value]="asistenciaObject.vehiculoMarcaId"
+					></app-option-picker>
+				</div>
+				<div class="field">
+					<span class="label">Marca</span>
+					<app-option-picker
+						label="Marca"
+						placeholder="Escoge una marca"
+						[options]="marcas.items"
+						[loading]="marcas.cargando"
+						[error]="marcas.error"
 						[(ngModel)]="asistenciaObject.vehiculoMarcaId"
-						placeholder="Seleccionar Marca"
-						#marca
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of _cache.vehiculoMarca$ | async"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
-				<ion-item
-					(click)="
-						_cache.getDataOnIdFilters(
-							'VehiculoModelo',
-							tipo.value,
-							marca.value
-						)
-					"
-				>
-					<ion-select
-						[value]="asistenciaObject.vehiculoModeloId"
+						(ngModelChange)="onVehiculoChange()"
+						(reload)="loadMarcas()"
+					></app-option-picker>
+				</div>
+				<div class="field">
+					<span class="label">Modelo</span>
+					<app-option-picker
+						label="Modelo"
+						[placeholder]="
+							sinModelos ? 'No hay modelos registrados' : 'Escoge un modelo'
+						"
+						[bloqueado]="sinModelos"
+						[options]="modelos.items"
+						[loading]="modelos.cargando"
+						[error]="modelos.error"
 						[(ngModel)]="asistenciaObject.vehiculoModeloId"
-						placeholder="Seleccionar Modelo"
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of _cache.vehiculoModelo$ | async"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
+						(reload)="loadModelos()"
+					></app-option-picker>
+				</div>
 			</fieldset>
 
 			<br />
 
 			<fieldset>
 				<legend>Datos Ubicación</legend>
-				<ion-item>
-					<ion-select
-						[value]="asistenciaObject.provinciaId"
+				<div class="field">
+					<span class="label">Provincia</span>
+					<app-option-picker
+						label="Provincia"
+						placeholder="Escoge una provincia"
+						[options]="provinciasArray"
 						[(ngModel)]="asistenciaObject.provinciaId"
-						placeholder="Seleccionar Provincia"
-						#provinciaId
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of provinciasArray"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
-				<ion-item
-					(click)="
-						_cache.getResourceById('municipios', provinciaId.value)
-					"
-				>
-					<ion-select
-						[value]="asistenciaObject.municipioId"
+						(ngModelChange)="onProvinciaChange()"
+					></app-option-picker>
+				</div>
+				<div class="field">
+					<span class="label">Municipio</span>
+					<app-option-picker
+						label="Municipio"
+						placeholder="Escoge un municipio"
+						[options]="municipios.items"
+						[loading]="municipios.cargando"
+						[error]="municipios.error"
 						[(ngModel)]="asistenciaObject.municipioId"
-						placeholder="Seleccionar Municipio"
-					>
-						<ion-select-option
-							[value]="item.id"
-							*ngFor="let item of _cache.municipios$ | async"
-							>{{ item.nombre }}</ion-select-option
-						>
-					</ion-select>
-				</ion-item>
+						(reload)="loadMunicipios()"
+					></app-option-picker>
+				</div>
 				<ion-item>
 					<ion-label>Dirección (opcional)</ion-label>
 					<ion-input
