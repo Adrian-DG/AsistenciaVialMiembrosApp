@@ -19,6 +19,21 @@
 		outline-offset: 1px;
 	}
 
+	.text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	small {
+		display: block;
+		color: var(--app-text-secondary);
+	}
+
+	// Dato que no esta en la lista y se escribe a mano.
+	&.custom {
+		border: 1px dashed var(--ion-color-primary);
+	}
+
 	&:disabled {
 		opacity: 0.55;
 	}

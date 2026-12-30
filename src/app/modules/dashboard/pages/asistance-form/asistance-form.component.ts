@@ -24,7 +24,8 @@ import { CacheService } from 'src/app/modules/cache/services/cache.service';
 import { IGenericEnum } from 'src/app/modules/cache/interfaces/igeneric-enum';
 import { IAsistanceCreate } from '../../interfaces/iasistance-create';
 import { AsistanceService } from '../../services/asistance/asistance.service';
-import { Geolocation } from '@capacitor/geolocation';
+import { AsistenciasPendientesService } from '../../services/pendientes/asistencias-pendientes.service';
+import { LocationService } from 'src/app/modules/generic/services/location/location.service';
 import {
 	Camera,
 	CameraDirection,
@@ -45,27 +46,24 @@ import {
 	Subject,
 	Subscription,
 	distinctUntilChanged,
-	finalize,
 	takeUntil,
 } from 'rxjs';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { CatalogoRemoto, esTextoGenerico } from 'src/app/utils/catalogo.util';
 import { generateRequestId } from 'src/app/utils/request-id.util';
 import { ICreateAsistenciaResponse } from '../../interfaces/icreate-asistencia-response';
 
-// Valor de la opcion "No aparece en la lista" en los selectores de marca y modelo.
+// Valor de la opcion "No aparece en la lista" en los selectores del vehiculo.
 const NO_LISTADO = -1;
-// Color "Desconocido": permite describir el color por escrito.
-const COLOR_DESCONOCIDO = 1;
+// Id del registro generico de los catalogos de tipo y de color. El agente no lo ve: se
+// envia cuando escribe un tipo o un color que no esta en la lista.
+const ID_GENERICO = 1;
+// Lo maximo que el envio espera por la ubicacion.
+const ESPERA_GPS_MS = 3000;
 
 type NombreCatalogo = 'marcas' | 'modelos' | 'municipios' | 'tipos';
+type TextoLibre = 'tipoTxt' | 'marcaTxt' | 'modeloTxt' | 'colorTxt';
 type TipoFirma = 'ciudadano' | 'agente';
-
-interface Catalogo {
-	items: IGenericEnum[];
-	cargando: boolean;
-	error: boolean;
-}
 
 interface Foto {
 	src: string;
@@ -78,15 +76,36 @@ interface SeccionResumen {
 	filas: { etiqueta: string; valor: string }[];
 }
 
-const catalogoVacio = (): Catalogo => ({
-	items: [],
-	cargando: false,
-	error: false,
-});
-
 // En los catalogos el 0 significa "sin seleccionar".
 const seleccionRequerida: ValidatorFn = (control: AbstractControl) =>
 	control.value ? null : { required: true };
+
+// Solo espacios cuenta como vacio.
+const textoRequerido: ValidatorFn = (control: AbstractControl) =>
+	(control.value ?? '').trim() ? null : { required: true };
+
+// Evita que se escriba "desconocido", "N/A" o "xxx" en lugar del dato real.
+const textoEspecifico: ValidatorFn = (control: AbstractControl) =>
+	control.value && esTextoGenerico(control.value) ? { generico: true } : null;
+
+const MENSAJES_REQUERIDO: Record<string, string> = {
+	tipoAsistenciaId: 'Escoge un tipo de asistencia.',
+	identificacion: 'Escribe el número del documento.',
+	nombre: 'Escribe el nombre.',
+	apellido: 'Escribe el apellido.',
+	telefono: 'Escribe el teléfono.',
+	placa: 'Escribe la placa.',
+	vehiculoTipoId: 'Escoge un tipo de vehículo.',
+	vehiculoMarcaId: 'Escoge una marca.',
+	vehiculoModeloId: 'Escoge un modelo.',
+	vehiculoColorId: 'Escoge un color.',
+	tipoTxt: 'Escribe el tipo de vehículo.',
+	marcaTxt: 'Escribe la marca.',
+	modeloTxt: 'Escribe el modelo.',
+	colorTxt: 'Escribe el color.',
+	provinciaId: 'Escoge una provincia.',
+	municipioId: 'Escoge un municipio.',
+};
 
 @Component({
 	selector: 'app-asistance-form',
@@ -105,10 +124,9 @@ export class AsistanceFormComponent
 	readonly tipoVehiculosArray = VehicleTypesArray;
 	readonly coloresVehiculosArray = VehicleColors;
 	readonly provinciasArray = ProvinciasArray;
-	readonly colorDesconocido = COLOR_DESCONOCIDO;
 	readonly opcionNoListada: IGenericEnum = {
 		id: NO_LISTADO,
-		nombre: 'No aparece en la lista',
+		nombre: 'No aparece en la lista, escribirlo',
 	};
 	readonly firmantes: { tipo: TipoFirma; nombre: string }[] = [
 		{ tipo: 'ciudadano', nombre: 'Ciudadano' },
@@ -139,13 +157,12 @@ export class AsistanceFormComponent
 	solicitoApoyo = false;
 	unidadAlfaId: number | null = null;
 
-	catalogos: Record<NombreCatalogo, Catalogo> = {
-		marcas: catalogoVacio(),
-		modelos: catalogoVacio(),
-		municipios: catalogoVacio(),
-		tipos: catalogoVacio(),
+	readonly catalogos: Record<NombreCatalogo, CatalogoRemoto> = {
+		marcas: new CatalogoRemoto(),
+		modelos: new CatalogoRemoto(),
+		municipios: new CatalogoRemoto(),
+		tipos: new CatalogoRemoto(),
 	};
-	private cargas: Partial<Record<NombreCatalogo, Subscription>> = {};
 
 	asistenciaForm: FormGroup = this.$fb.group({
 		reportadoPor: [2, Validators.required],
@@ -166,10 +183,12 @@ export class AsistanceFormComponent
 	});
 
 	vehiculoForm: FormGroup = this.$fb.group({
-		vehiculoTipoId: [0],
-		vehiculoColorId: [0],
-		vehiculoModeloId: [0],
-		vehiculoMarcaId: [0],
+		vehiculoTipoId: [0, seleccionRequerida],
+		vehiculoColorId: [0, seleccionRequerida],
+		vehiculoModeloId: [0, seleccionRequerida],
+		vehiculoMarcaId: [0, seleccionRequerida],
+		// Sus validadores se asignan en updateVehiculoValidators().
+		tipoTxt: [''],
 		colorTxt: [''],
 		marcaTxt: [''],
 		modeloTxt: [''],
@@ -192,7 +211,17 @@ export class AsistanceFormComponent
 	llegadaRegistrada = false;
 
 	coordenadas = '';
-	estadoGps: 'buscando' | 'listo' | 'error' = 'buscando';
+	estadoGps: 'buscando' | 'listo' | 'error' | 'denegado' = 'buscando';
+	readonly mensajesGps = {
+		buscando: 'Obteniendo ubicación...',
+		listo: 'Ubicación registrada',
+		error: 'No se pudo obtener la ubicación. Puedes continuar sin ella.',
+		denegado:
+			'Permiso de ubicación desactivado. Actívalo en los ajustes del teléfono y reintenta.',
+	};
+	// Identifica la ultima solicitud de posicion; las anteriores se descartan.
+	private solicitudGps = 0;
+	private busquedaGps: Promise<void> = Promise.resolve();
 
 	fotos: Foto[] = [];
 	fotoAbierta: number | null = null;
@@ -227,6 +256,8 @@ export class AsistanceFormComponent
 		private $router: Router,
 		private _datePipe: DatePipe,
 		private _platform: Platform,
+		private _location: LocationService,
+		private _pendientes: AsistenciasPendientesService,
 		private host: ElementRef<HTMLElement>,
 	) {}
 
@@ -242,7 +273,7 @@ export class AsistanceFormComponent
 	ngOnDestroy(): void {
 		this.destroy$.next();
 		this.destroy$.complete();
-		Object.values(this.cargas).forEach((carga) => carga?.unsubscribe());
+		Object.values(this.catalogos).forEach((catalogo) => catalogo.limpiar());
 		this.backButton?.unsubscribe();
 	}
 
@@ -291,39 +322,12 @@ export class AsistanceFormComponent
 
 	// ---------------------------------------------------------------- Catalogos
 
-	private cargarCatalogo(
-		nombre: NombreCatalogo,
-		source$: Observable<IGenericEnum[]>,
-	): void {
-		// Cancela la carga anterior para que una respuesta tardia no reemplace a la actual.
-		this.cargas[nombre]?.unsubscribe();
-		this.catalogos[nombre] = { items: [], cargando: true, error: false };
-
-		this.cargas[nombre] = source$.subscribe({
-			next: (data) => {
-				const items = [...(data ?? [])].sort((a, b) =>
-					a.nombre.localeCompare(b.nombre, 'es'),
-				);
-				this.catalogos[nombre] = { items, cargando: false, error: false };
-			},
-			error: () => {
-				this.catalogos[nombre] = { items: [], cargando: false, error: true };
-			},
-		});
-	}
-
-	private limpiarCatalogo(nombre: NombreCatalogo): void {
-		this.cargas[nombre]?.unsubscribe();
-		this.catalogos[nombre] = catalogoVacio();
-	}
-
 	loadMarcas(): void {
-		this.cargarCatalogo('marcas', this._cache.getMarcas());
+		this.catalogos.marcas.cargar(this._cache.getMarcas());
 	}
 
 	loadTipos(): void {
-		this.cargarCatalogo(
-			'tipos',
+		this.catalogos.tipos.cargar(
 			this._cache.getTiposAsistenciaByCategoria(
 				this.asistenciaForm.controls['categoria'].value,
 			),
@@ -334,48 +338,66 @@ export class AsistanceFormComponent
 		const provinciaId = this.ubicacionForm.controls['provinciaId'].value;
 
 		if (provinciaId > 0) {
-			this.cargarCatalogo(
-				'municipios',
+			this.catalogos.municipios.cargar(
 				this._cache.getMunicipiosByProvincia(provinciaId),
 			);
 		} else {
-			this.limpiarCatalogo('municipios');
+			this.catalogos.municipios.limpiar();
 		}
 	}
 
 	loadModelos(): void {
 		const { vehiculoTipoId, vehiculoMarcaId } = this.vehiculoForm.controls;
 
-		if (vehiculoMarcaId.value > 0) {
-			this.cargarCatalogo(
-				'modelos',
+		// El servidor filtra los modelos por marca y por tipo: hacen falta los dos.
+		if (vehiculoMarcaId.value > 0 && vehiculoTipoId.value) {
+			this.catalogos.modelos.cargar(
 				this._cache.getModelosByMarca(
 					vehiculoMarcaId.value,
-					vehiculoTipoId.value ?? 0,
+					this.getIdCatalogo(vehiculoTipoId.value),
 				),
 			);
 		} else {
-			this.limpiarCatalogo('modelos');
+			this.catalogos.modelos.limpiar();
 		}
 	}
 
 	// ------------------------------------------------------- Reglas de los campos
 
+	// Se leen los controles y no form.value, que se actualiza despues de valueChanges.
+	isNoListado(field: string): boolean {
+		return this.vehiculoForm.controls[field].value === NO_LISTADO;
+	}
+
+	private getIdCatalogo(id: number): number {
+		return id === NO_LISTADO ? ID_GENERICO : id;
+	}
+
 	get isMarcaNoListada(): boolean {
-		return this.vehiculoForm.value.vehiculoMarcaId === NO_LISTADO;
+		return this.isNoListado('vehiculoMarcaId');
 	}
 
 	// Una marca que no esta en el catalogo tampoco tiene modelos para elegir.
 	get isModeloNoListado(): boolean {
-		return (
-			this.isMarcaNoListada ||
-			this.vehiculoForm.value.vehiculoModeloId === NO_LISTADO
-		);
+		return this.isMarcaNoListada || this.isNoListado('vehiculoModeloId');
+	}
+
+	get placeholderModelo(): string {
+		const { vehiculoTipoId, vehiculoMarcaId } = this.vehiculoForm.value;
+
+		if (!vehiculoTipoId) {
+			return 'Primero escoge el tipo de vehículo';
+		}
+		return vehiculoMarcaId ? 'Escoge un modelo' : 'Primero escoge la marca';
 	}
 
 	private watchVehiculoSelection(): void {
-		const { vehiculoTipoId, vehiculoMarcaId, vehiculoModeloId } =
-			this.vehiculoForm.controls;
+		const {
+			vehiculoTipoId,
+			vehiculoMarcaId,
+			vehiculoModeloId,
+			vehiculoColorId,
+		} = this.vehiculoForm.controls;
 
 		// Los modelos dependen de la marca y del tipo: al cambiar cualquiera de los dos,
 		// el modelo elegido antes deja de ser valido.
@@ -384,39 +406,52 @@ export class AsistanceFormComponent
 				.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
 				.subscribe(() => {
 					if (vehiculoModeloId.value > 0) {
-						vehiculoModeloId.setValue(0);
+						vehiculoModeloId.reset(0);
 					}
 					this.loadModelos();
 				}),
 		);
 
-		vehiculoMarcaId.valueChanges
-			.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
-			.subscribe((id) => this.toggleTextoLibre('marcaTxt', id === NO_LISTADO));
-
-		vehiculoModeloId.valueChanges
-			.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
-			.subscribe((id) => this.toggleTextoLibre('modeloTxt', id === NO_LISTADO));
+		[vehiculoTipoId, vehiculoMarcaId, vehiculoModeloId, vehiculoColorId].forEach(
+			(control) =>
+				control.valueChanges
+					.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
+					.subscribe(() => this.updateVehiculoValidators()),
+		);
 	}
 
-	private toggleTextoLibre(
-		field: 'marcaTxt' | 'modeloTxt',
-		isRequired: boolean,
-	): void {
+	// Cada dato se elige de la lista o se escribe, pero siempre se pide uno de los dos.
+	private updateVehiculoValidators(): void {
+		const { vehiculoModeloId } = this.vehiculoForm.controls;
+
+		// Con una marca escrita a mano no hay modelos que elegir: solo se escribe.
+		vehiculoModeloId.setValidators(
+			this.isMarcaNoListada ? null : seleccionRequerida,
+		);
+		vehiculoModeloId.updateValueAndValidity({ emitEvent: false });
+
+		this.toggleTextoLibre('tipoTxt', this.isNoListado('vehiculoTipoId'));
+		this.toggleTextoLibre('marcaTxt', this.isMarcaNoListada);
+		this.toggleTextoLibre('modeloTxt', this.isModeloNoListado);
+		this.toggleTextoLibre('colorTxt', this.isNoListado('vehiculoColorId'));
+	}
+
+	private toggleTextoLibre(field: TextoLibre, isRequired: boolean): void {
 		const control = this.vehiculoForm.controls[field];
 
-		// La marca debe tener al menos una letra; un modelo puede ser solo numeros (ej. 208).
+		// Debe tener al menos una letra; un modelo puede ser solo numeros (ej. 208).
 		control.setValidators(
 			isRequired
 				? [
-						Validators.required,
+						textoRequerido,
+						textoEspecifico,
 						Validators.pattern(
-							field === 'marcaTxt' ? /[A-Za-zÀ-ÿ]/ : /[A-Za-zÀ-ÿ0-9]/,
+							field === 'modeloTxt' ? /[A-Za-zÀ-ÿ0-9]/ : /[A-Za-zÀ-ÿ]{2}/,
 						),
 					]
 				: null,
 		);
-		control.updateValueAndValidity();
+		control.updateValueAndValidity({ emitEvent: false });
 	}
 
 	private watchSeleccionesDependientes(): void {
@@ -426,14 +461,14 @@ export class AsistanceFormComponent
 		categoria.valueChanges
 			.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
 			.subscribe(() => {
-				tipoAsistenciaId.setValue(0);
+				tipoAsistenciaId.reset(0);
 				this.loadTipos();
 			});
 
 		provinciaId.valueChanges
 			.pipe(distinctUntilChanged(), takeUntil(this.destroy$))
 			.subscribe(() => {
-				municipioId.setValue(0);
+				municipioId.reset(0);
 				this.loadMunicipios();
 			});
 	}
@@ -478,7 +513,7 @@ export class AsistanceFormComponent
 						Validators.pattern(
 							this.esExtranjero
 								? /^[a-zA-Z0-9]{5,20}$/
-								: /^[a-zA-Z0-9]{11,20}$/,
+								: /^[0-9]{11}$/,
 						),
 					]
 				: null,
@@ -488,8 +523,18 @@ export class AsistanceFormComponent
 				? [Validators.required, Validators.pattern(/^[0-9]{10,20}$/)]
 				: null,
 		);
-		nombre.setValidators(requerido ? Validators.required : null);
-		apellido.setValidators(requerido ? Validators.required : null);
+		[nombre, apellido].forEach((control) =>
+			control.setValidators(
+				requerido
+					? [
+							textoRequerido,
+							textoEspecifico,
+							// Letras (con acentos), espacios, apostrofo, punto y guion.
+							Validators.pattern(/^[A-Za-zÀ-ÿ'’.\- ]{2,}$/),
+						]
+					: null,
+			),
+		);
 
 		[identificacion, nombre, apellido, telefono].forEach((control) =>
 			control.updateValueAndValidity(),
@@ -503,14 +548,24 @@ export class AsistanceFormComponent
 
 	getError(form: FormGroup, field: string): string {
 		if (form.controls[field].hasError('required')) {
-			return 'Este dato es obligatorio.';
+			return MENSAJES_REQUERIDO[field] ?? 'Este dato es obligatorio.';
+		}
+		if (form.controls[field].hasError('generico')) {
+			return 'Escribe el dato real, no uno genérico como "desconocido".';
 		}
 
 		switch (field) {
 			case 'identificacion':
 				return this.esExtranjero
 					? 'Debe tener al menos 5 letras o números.'
-					: 'La cédula debe tener 11 dígitos.';
+					: 'La cédula debe tener exactamente 11 dígitos.';
+			case 'nombre':
+			case 'apellido':
+				return 'Usa solo letras, al menos 2.';
+			case 'tipoTxt':
+			case 'marcaTxt':
+			case 'colorTxt':
+				return 'Debe tener al menos 2 letras seguidas.';
 			case 'telefono':
 				return 'Debe tener al menos 10 dígitos.';
 			case 'placa':
@@ -611,26 +666,56 @@ export class AsistanceFormComponent
 	setTiempoLlegada(): void {
 		this.tiempoLlegada = this.getMyCountryDateTime();
 		this.llegadaRegistrada = true;
+
+		// La posicion tomada al abrir el formulario puede ser de otro lugar.
+		void this.getCurrentPosition();
 	}
 
-	async getCurrentPosition(): Promise<void> {
+	getCurrentPosition(): Promise<void> {
+		this.busquedaGps = this.buscarPosicion();
+		return this.busquedaGps;
+	}
+
+	private async buscarPosicion(): Promise<void> {
+		const solicitud = ++this.solicitudGps;
 		this.estadoGps = 'buscando';
+		this.coordenadas = '';
+
 		try {
-			const position = await Geolocation.getCurrentPosition({
-				enableHighAccuracy: true,
-				timeout: 15000,
-			});
-			this.coordenadas = `${position.coords.latitude}, ${position.coords.longitude}`;
-			this.estadoGps = 'listo';
-		} catch {
+			// La aproximada llega rapido y queda de respaldo si la exacta tarda o falla.
+			const aproximadas = await this._location.getApproximateCoordinates();
+			if (solicitud === this.solicitudGps) {
+				this.coordenadas = aproximadas;
+			}
+
+			const coordenadas = await this._location.getCoordinates();
+			if (solicitud === this.solicitudGps) {
+				this.coordenadas = coordenadas;
+				this.estadoGps = 'listo';
+			}
+		} catch (error) {
 			// La posicion es un dato de apoyo: el envio puede continuar sin ella.
-			this.estadoGps = 'error';
+			if (solicitud === this.solicitudGps) {
+				this.estadoGps = this._location.isDenied(error)
+					? 'denegado'
+					: this.coordenadas
+						? 'listo'
+						: 'error';
+			}
 		}
 	}
 
 	private async ensureCoordinates(): Promise<void> {
-		if (!this.coordenadas) {
-			await this.getCurrentPosition();
+		if (this.estadoGps === 'error') {
+			void this.getCurrentPosition();
+		}
+
+		// Se aprovecha la busqueda en curso; si no termina a tiempo se envia con lo que haya.
+		if (this.estadoGps === 'buscando') {
+			await Promise.race([
+				this.busquedaGps,
+				new Promise((resolve) => setTimeout(resolve, ESPERA_GPS_MS)),
+			]);
 		}
 	}
 
@@ -759,11 +844,6 @@ export class AsistanceFormComponent
 		const ubicacion = this.ubicacionForm.value;
 		const { marcas, modelos, municipios, tipos } = this.catalogos;
 
-		const color = this.getNombre(
-			this.coloresVehiculosArray,
-			vehiculo.vehiculoColorId,
-		);
-
 		return [
 			{
 				paso: 0,
@@ -809,10 +889,12 @@ export class AsistanceFormComponent
 					{ etiqueta: 'Placa', valor: vehiculo.placa },
 					{
 						etiqueta: 'Tipo',
-						valor: this.getNombre(
-							this.tipoVehiculosArray,
-							vehiculo.vehiculoTipoId,
-						),
+						valor: this.isNoListado('vehiculoTipoId')
+							? vehiculo.tipoTxt
+							: this.getNombre(
+									this.tipoVehiculosArray,
+									vehiculo.vehiculoTipoId,
+								),
 					},
 					{
 						etiqueta: 'Marca',
@@ -828,11 +910,12 @@ export class AsistanceFormComponent
 					},
 					{
 						etiqueta: 'Color',
-						valor:
-							vehiculo.vehiculoColorId === COLOR_DESCONOCIDO &&
-							vehiculo.colorTxt
-								? vehiculo.colorTxt
-								: color,
+						valor: this.isNoListado('vehiculoColorId')
+							? vehiculo.colorTxt
+							: this.getNombre(
+									this.coloresVehiculosArray,
+									vehiculo.vehiculoColorId,
+								),
 					},
 				],
 			},
@@ -904,6 +987,12 @@ export class AsistanceFormComponent
 				' \n-No se tienen los datos personales del ciudadano.\n';
 		}
 
+		// El servidor no tiene un campo para el tipo escrito, como si lo hay para la marca,
+		// el modelo y el color.
+		if (this.isNoListado('vehiculoTipoId')) {
+			comentarioFinal += `\nTipo de vehículo: ${this.vehiculoForm.value.tipoTxt.trim()}.`;
+		}
+
 		return comentarioFinal;
 	}
 
@@ -926,6 +1015,7 @@ export class AsistanceFormComponent
 			vehiculoColorId: 0,
 			vehiculoModeloId: 0,
 			vehiculoMarcaId: 0,
+			tipoTxt: '',
 			colorTxt: '',
 			marcaTxt: '',
 			modeloTxt: '',
@@ -946,6 +1036,7 @@ export class AsistanceFormComponent
 		this.mostrarErroresEvidencias = false;
 		this.llegadaRegistrada = false;
 		this.coordenadas = '';
+		this.solicitudGps++;
 		this.fueCompletada = true;
 		this.currentStep = 0;
 		this.pasoMaximo = 0;
@@ -1018,8 +1109,8 @@ export class AsistanceFormComponent
 			esExtranjero: this.esExtranjero,
 			telefono,
 			// vehiculo
-			vehiculoColorId,
-			vehiculoTipoId,
+			vehiculoColorId: this.getIdCatalogo(vehiculoColorId),
+			vehiculoTipoId: this.getIdCatalogo(vehiculoTipoId),
 			// Si no estan en la lista se envia 0 y el texto: el servidor los compara con
 			// el catalogo y los crea si no existen.
 			vehiculoMarcaId: vehiculoMarcaId > 0 ? vehiculoMarcaId : 0,
@@ -1039,7 +1130,9 @@ export class AsistanceFormComponent
 			unidadMiembroId: await this.getUnitMemberId(),
 			imagenes,
 			fueCompletada: this.fueCompletada,
-			colorTxt,
+			colorTxt: this.isNoListado('vehiculoColorId')
+				? (colorTxt ?? '').trim()
+				: '',
 			marcaTxt: this.isMarcaNoListada ? (marcaTxt ?? '').trim() : '',
 			modeloTxt: this.isModeloNoListado ? (modeloTxt ?? '').trim() : '',
 			solicitoApoyo: this.solicitoApoyo,
@@ -1068,19 +1161,21 @@ export class AsistanceFormComponent
 
 		try {
 			await this.ensureCoordinates();
-			const newAsistencia = await this.buildAsistanceRequest();
+			const resultado = await this._pendientes.enviar(
+				await this.buildAsistanceRequest(),
+			);
 
-			this._asistencia
-				.createAsistance(newAsistencia)
-				.pipe(finalize(() => (this.isSubmitting = false)))
-				.subscribe({
-					next: (response) => this.onAsistanceCreated(response),
-					error: (error: HttpErrorResponse) =>
-						this.onAsistanceCreateError(error),
-				});
+			if (resultado.estado === 'enviada') {
+				this.onAsistanceCreated(resultado.response);
+			} else if (resultado.estado === 'pendiente') {
+				this.onAsistancePendiente();
+			} else {
+				this.showSendError();
+			}
 		} catch {
-			this.isSubmitting = false;
 			this.showSendError();
+		} finally {
+			this.isSubmitting = false;
 		}
 	}
 
@@ -1093,11 +1188,6 @@ export class AsistanceFormComponent
 	}
 
 	private onAsistanceCreated(response: ICreateAsistenciaResponse): void {
-		if (!response?.status) {
-			this.showSendError();
-			return;
-		}
-
 		// El backend resuelve los reenvíos de forma idempotente: si la asistencia ya
 		// existía devuelve la misma en lugar de crear un duplicado.
 		const message = response.esDuplicada
@@ -1115,15 +1205,16 @@ export class AsistanceFormComponent
 		this.$router.navigate(['dashboard']);
 	}
 
-	private onAsistanceCreateError(error: HttpErrorResponse): void {
-		// 409: la misma solicitud está siendo procesada en el servidor. NO es un error
-		// que el agente deba reintentar; reintentar es justamente lo que duplicaba.
-		if (error?.status === HttpStatusCode.Conflict) {
-			void this.showEnProcesoAlert();
-			return;
-		}
+	private onAsistancePendiente(): void {
+		this.resetFormState();
 
-		this.showSendError();
+		void this._asistencia.generateRequestResultAlert(
+			'Guardada en el teléfono',
+			'',
+			'La asistencia se enviará automáticamente mientras la aplicación esté abierta y haya conexión. No la registres de nuevo.',
+		);
+
+		this.$router.navigate(['dashboard']);
 	}
 
 	// ------------------------------------------- Unidad alfa (oculto por ahora)

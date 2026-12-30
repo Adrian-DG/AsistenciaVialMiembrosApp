@@ -28,8 +28,11 @@
 					<strong>{{ llegadaRegistrada ? 'Llegada registrada: ' + horaLlegada : '¿Ya llegaste al lugar?' }}</strong>
 					<small *ngIf="!llegadaRegistrada">Si no la registras, se usará {{ horaLlegada }}, la hora en que abriste
 						el formulario.</small>
+					<small *ngIf="llegadaRegistrada" role="status">{{ mensajesGps[estadoGps] }}</small>
 				</div>
 				<ion-button *ngIf="!llegadaRegistrada" color="warning" (click)="setTiempoLlegada()">Ya llegué</ion-button>
+				<ion-button *ngIf="llegadaRegistrada && (estadoGps === 'error' || estadoGps === 'denegado')" fill="clear"
+					size="small" (click)="getCurrentPosition()">Reintentar</ion-button>
 			</div>
 
 			<fieldset class="field">
@@ -55,7 +58,7 @@
 			<div class="field">
 				<span class="label">Tipo de asistencia</span>
 				<app-option-picker formControlName="tipoAsistenciaId" label="Tipo de asistencia"
-					placeholder="Seleccionar tipo" [options]="catalogos.tipos.items" [loading]="catalogos.tipos.cargando"
+					placeholder="Escoge un tipo de asistencia" [options]="catalogos.tipos.items" [loading]="catalogos.tipos.cargando"
 					[error]="catalogos.tipos.error" [invalid]="hasError(asistenciaForm, 'tipoAsistenciaId')"
 					(reload)="loadTipos()"></app-option-picker>
 				<ng-container *ngTemplateOutlet="error; context: { form: asistenciaForm, field: 'tipoAsistenciaId' }"></ng-container>
@@ -82,7 +85,7 @@
 			<div class="field">
 				<span class="label">Comentario <em>(opcional)</em></span>
 				<ion-textarea class="input" formControlName="comentario" aria-label="Comentario" [autoGrow]="true" [rows]="3"
-					autocapitalize="sentences" placeholder="Escribe cualquier otro detalle"></ion-textarea>
+					autocapitalize="sentences" placeholder="Ej.: se remolcó el vehículo al taller"></ion-textarea>
 			</div>
 		</form>
 
@@ -109,26 +112,26 @@
 					<ion-input class="input" formControlName="identificacion" [maxlength]="20"
 						[attr.aria-label]="esExtranjero ? 'Pasaporte' : 'Cédula'"
 						[inputmode]="esExtranjero ? 'text' : 'numeric'"
-						[placeholder]="esExtranjero ? 'Número de pasaporte' : '11 dígitos, sin guiones'"
+						[placeholder]="esExtranjero ? 'Ej.: AB1234567' : 'Ej.: 00112345678 (11 dígitos)'"
 						[class.invalid]="hasError(ciudadanoForm, 'identificacion')"></ion-input>
 					<ng-container *ngTemplateOutlet="error; context: { form: ciudadanoForm, field: 'identificacion' }"></ng-container>
 				</div>
 				<div class="field">
 					<span class="label">Nombre</span>
-					<ion-input class="input" formControlName="nombre" aria-label="Nombre" autocapitalize="words"
+					<ion-input class="input" formControlName="nombre" aria-label="Nombre" autocapitalize="words" [maxlength]="50" placeholder="Ej.: Juan Carlos"
 						[class.invalid]="hasError(ciudadanoForm, 'nombre')"></ion-input>
 					<ng-container *ngTemplateOutlet="error; context: { form: ciudadanoForm, field: 'nombre' }"></ng-container>
 				</div>
 				<div class="field">
 					<span class="label">Apellido</span>
-					<ion-input class="input" formControlName="apellido" aria-label="Apellido" autocapitalize="words"
+					<ion-input class="input" formControlName="apellido" aria-label="Apellido" autocapitalize="words" [maxlength]="50" placeholder="Ej.: Pérez Gómez"
 						[class.invalid]="hasError(ciudadanoForm, 'apellido')"></ion-input>
 					<ng-container *ngTemplateOutlet="error; context: { form: ciudadanoForm, field: 'apellido' }"></ng-container>
 				</div>
 				<div class="field">
 					<span class="label">Teléfono</span>
 					<ion-input class="input" formControlName="telefono" aria-label="Teléfono" type="tel" inputmode="tel"
-						[maxlength]="20" placeholder="8090000000"
+						[maxlength]="20" placeholder="Ej.: 8095551234"
 						[class.invalid]="hasError(ciudadanoForm, 'telefono')"></ion-input>
 					<ng-container *ngTemplateOutlet="error; context: { form: ciudadanoForm, field: 'telefono' }"></ng-container>
 				</div>
@@ -148,48 +151,67 @@
 			<div class="field">
 				<span class="label">Placa</span>
 				<ion-input class="input plate" formControlName="placa" aria-label="Placa" autocapitalize="characters"
-					[maxlength]="10" placeholder="A123456" [class.invalid]="hasError(vehiculoForm, 'placa')"></ion-input>
+					[maxlength]="10" placeholder="Ej.: A123456" [class.invalid]="hasError(vehiculoForm, 'placa')"></ion-input>
 				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'placa' }"></ng-container>
 			</div>
 			<div class="field">
 				<span class="label">Tipo de vehículo</span>
-				<app-option-picker formControlName="vehiculoTipoId" label="Tipo de vehículo" placeholder="Seleccionar tipo"
-					[options]="tipoVehiculosArray"></app-option-picker>
+				<app-option-picker formControlName="vehiculoTipoId" label="Tipo de vehículo" placeholder="Escoge un tipo de vehículo"
+					[fixedOption]="opcionNoListada" [options]="tipoVehiculosArray"
+					[invalid]="hasError(vehiculoForm, 'vehiculoTipoId')"
+					(escribir)="vehiculoForm.controls['tipoTxt'].setValue($event)"></app-option-picker>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'vehiculoTipoId' }"></ng-container>
+			</div>
+			<div class="field" *ngIf="isNoListado('vehiculoTipoId')">
+				<span class="label">Escribe el tipo de vehículo</span>
+				<ion-input class="input" formControlName="tipoTxt" aria-label="Escribe el tipo de vehículo" [maxlength]="50"
+					autocapitalize="words" placeholder="Ej.: Tractor" [class.invalid]="hasError(vehiculoForm, 'tipoTxt')"></ion-input>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'tipoTxt' }"></ng-container>
 			</div>
 			<div class="field">
 				<span class="label">Marca</span>
-				<app-option-picker formControlName="vehiculoMarcaId" label="Marca" placeholder="Seleccionar marca"
-					[fixedOption]="opcionNoListada" [options]="catalogos.marcas.items" [loading]="catalogos.marcas.cargando"
-					[error]="catalogos.marcas.error" (reload)="loadMarcas()"></app-option-picker>
+				<app-option-picker formControlName="vehiculoMarcaId" label="Marca" placeholder="Escoge una marca"
+					[fixedOption]="opcionNoListada" [options]="catalogos.marcas.items"
+					[loading]="catalogos.marcas.cargando" [error]="catalogos.marcas.error"
+					[invalid]="hasError(vehiculoForm, 'vehiculoMarcaId')"
+					(escribir)="vehiculoForm.controls['marcaTxt'].setValue($event)" (reload)="loadMarcas()"></app-option-picker>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'vehiculoMarcaId' }"></ng-container>
 			</div>
 			<div class="field" *ngIf="isMarcaNoListada">
 				<span class="label">Escribe la marca</span>
 				<ion-input class="input" formControlName="marcaTxt" aria-label="Escribe la marca" [maxlength]="50"
-					[class.invalid]="hasError(vehiculoForm, 'marcaTxt')"></ion-input>
+					autocapitalize="words" placeholder="Ej.: Toyota" [class.invalid]="hasError(vehiculoForm, 'marcaTxt')"></ion-input>
 				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'marcaTxt' }"></ng-container>
 			</div>
 			<div class="field" *ngIf="!isMarcaNoListada">
 				<span class="label">Modelo</span>
-				<app-option-picker formControlName="vehiculoModeloId" label="Modelo"
-					[placeholder]="vehiculoForm.value.vehiculoMarcaId ? 'Seleccionar modelo' : 'Primero elige la marca'"
+				<app-option-picker formControlName="vehiculoModeloId" label="Modelo" [placeholder]="placeholderModelo"
 					[fixedOption]="opcionNoListada" [options]="catalogos.modelos.items"
 					[loading]="catalogos.modelos.cargando" [error]="catalogos.modelos.error"
-					(reload)="loadModelos()"></app-option-picker>
+					[invalid]="hasError(vehiculoForm, 'vehiculoModeloId')"
+					[bloqueado]="!vehiculoForm.value.vehiculoTipoId || !vehiculoForm.value.vehiculoMarcaId"
+					(escribir)="vehiculoForm.controls['modeloTxt'].setValue($event)" (reload)="loadModelos()"></app-option-picker>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'vehiculoModeloId' }"></ng-container>
 			</div>
 			<div class="field" *ngIf="isModeloNoListado">
 				<span class="label">Escribe el modelo</span>
 				<ion-input class="input" formControlName="modeloTxt" aria-label="Escribe el modelo" [maxlength]="50"
-					[class.invalid]="hasError(vehiculoForm, 'modeloTxt')"></ion-input>
+					autocapitalize="words" placeholder="Ej.: Corolla" [class.invalid]="hasError(vehiculoForm, 'modeloTxt')"></ion-input>
 				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'modeloTxt' }"></ng-container>
 			</div>
 			<div class="field">
 				<span class="label">Color</span>
-				<app-option-picker formControlName="vehiculoColorId" label="Color" placeholder="Seleccionar color"
-					[options]="coloresVehiculosArray"></app-option-picker>
+				<app-option-picker formControlName="vehiculoColorId" label="Color" placeholder="Escoge un color"
+					[fixedOption]="opcionNoListada" [options]="coloresVehiculosArray"
+					[invalid]="hasError(vehiculoForm, 'vehiculoColorId')"
+					(escribir)="vehiculoForm.controls['colorTxt'].setValue($event)"></app-option-picker>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'vehiculoColorId' }"></ng-container>
 			</div>
-			<div class="field" *ngIf="vehiculoForm.value.vehiculoColorId === colorDesconocido">
-				<span class="label">Describe el color <em>(opcional)</em></span>
-				<ion-input class="input" formControlName="colorTxt" aria-label="Describe el color"></ion-input>
+			<div class="field" *ngIf="isNoListado('vehiculoColorId')">
+				<span class="label">Escribe el color</span>
+				<ion-input class="input" formControlName="colorTxt" aria-label="Escribe el color" [maxlength]="50"
+					autocapitalize="words" placeholder="Ej.: Turquesa" [class.invalid]="hasError(vehiculoForm, 'colorTxt')"></ion-input>
+				<ng-container *ngTemplateOutlet="error; context: { form: vehiculoForm, field: 'colorTxt' }"></ng-container>
 			</div>
 		</form>
 
@@ -197,28 +219,28 @@
 		<form *ngSwitchCase="3" [formGroup]="ubicacionForm">
 			<div class="gps" [ngSwitch]="estadoGps" role="status">
 				<ng-container *ngSwitchCase="'listo'">
-					<ion-icon name="location" color="success"></ion-icon><span>Posición GPS obtenida</span>
+					<ion-icon name="location" color="success"></ion-icon><span>{{ mensajesGps.listo }}</span>
 				</ng-container>
 				<ng-container *ngSwitchCase="'buscando'">
-					<ion-spinner name="crescent"></ion-spinner><span>Buscando posición GPS...</span>
+					<ion-spinner name="crescent"></ion-spinner><span>{{ mensajesGps.buscando }}</span>
 				</ng-container>
 				<ng-container *ngSwitchDefault>
-					<ion-icon name="warning-outline" color="warning"></ion-icon><span>Sin posición GPS. Puedes continuar sin
-						ella.</span>
+					<ion-icon name="warning-outline" color="warning"></ion-icon><span>{{ mensajesGps[estadoGps] }}</span>
 					<ion-button fill="clear" size="small" (click)="getCurrentPosition()">Reintentar</ion-button>
 				</ng-container>
 			</div>
 
 			<div class="field">
 				<span class="label">Provincia</span>
-				<app-option-picker formControlName="provinciaId" label="Provincia" placeholder="Seleccionar provincia"
+				<app-option-picker formControlName="provinciaId" label="Provincia" placeholder="Escoge una provincia"
 					[options]="provinciasArray" [invalid]="hasError(ubicacionForm, 'provinciaId')"></app-option-picker>
 				<ng-container *ngTemplateOutlet="error; context: { form: ubicacionForm, field: 'provinciaId' }"></ng-container>
 			</div>
 			<div class="field">
 				<span class="label">Municipio</span>
 				<app-option-picker formControlName="municipioId" label="Municipio"
-					[placeholder]="ubicacionForm.value.provinciaId ? 'Seleccionar municipio' : 'Primero elige la provincia'"
+					[placeholder]="ubicacionForm.value.provinciaId ? 'Escoge un municipio' : 'Primero escoge la provincia'"
+					[bloqueado]="!ubicacionForm.value.provinciaId"
 					[options]="catalogos.municipios.items" [loading]="catalogos.municipios.cargando"
 					[error]="catalogos.municipios.error" [invalid]="hasError(ubicacionForm, 'municipioId')"
 					(reload)="loadMunicipios()"></app-option-picker>
@@ -227,7 +249,7 @@
 			<div class="field">
 				<span class="label">Dirección <em>(opcional)</em></span>
 				<ion-input class="input" formControlName="direccion" aria-label="Dirección" autocapitalize="sentences"
-					placeholder="Carretera, kilómetro o referencia"></ion-input>
+					placeholder="Ej.: Autopista Duarte, km 28"></ion-input>
 			</div>
 		</form>
 

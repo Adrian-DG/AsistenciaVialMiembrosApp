@@ -1,13 +1,11 @@
 import { Component, EventEmitter, Input, Output, forwardRef } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { IGenericEnum } from 'src/app/modules/cache/interfaces/igeneric-enum';
-
-// A partir de esta cantidad de opciones se muestra el buscador.
-const MIN_OPCIONES_BUSCADOR = 9;
+import { normalizarTexto, prepararOpciones } from 'src/app/utils/catalogo.util';
 
 /**
- * Selector a pantalla completa con buscador, para catalogos largos (marcas, modelos,
- * municipios). Muestra el estado de carga y permite reintentar si falla la conexion.
+ * Selector a pantalla completa con buscador. Ordena las opciones y oculta las genericas
+ * ("Desconocido", "Otro"). Si se indica fixedOption, permite escribir lo que no aparece.
  */
 @Component({
 	selector: 'app-option-picker',
@@ -23,15 +21,22 @@ const MIN_OPCIONES_BUSCADOR = 9;
 })
 export class OptionPickerComponent implements ControlValueAccessor {
 	@Input() label = '';
-	@Input() placeholder = 'Seleccionar';
-	@Input() options: IGenericEnum[] = [];
+	@Input() placeholder = 'Escoge una opción';
+	@Input() set options(items: IGenericEnum[] | null) {
+		this.opciones = prepararOpciones(items);
+	}
 	@Input() loading = false;
 	@Input() error = false;
 	@Input() invalid = false;
-	// Opcion fija al inicio de la lista, por ejemplo "No aparece en la lista".
+	// Falta elegir antes otro dato del que dependen las opciones.
+	@Input() bloqueado = false;
+	// Opcion para escribir el dato cuando no aparece en la lista.
 	@Input() fixedOption: IGenericEnum | null = null;
 	@Output() reload = new EventEmitter<void>();
+	// Lo que se estaba buscando al elegir escribirlo, para no teclearlo dos veces.
+	@Output() escribir = new EventEmitter<string>();
 
+	opciones: IGenericEnum[] = [];
 	value: number | null = null;
 	disabled = false;
 	isOpen = false;
@@ -41,28 +46,26 @@ export class OptionPickerComponent implements ControlValueAccessor {
 	private onTouched: () => void = () => {};
 
 	get selectedName(): string {
-		if (!this.value) {
-			return '';
+		if (this.esNoListado) {
+			return 'No está en la lista';
 		}
 
 		return (
-			[this.fixedOption, ...this.options].find(
-				(item) => item?.id === this.value,
-			)?.nombre ?? ''
+			this.opciones.find((item) => item.id === this.value)?.nombre ?? ''
 		);
 	}
 
-	get showSearch(): boolean {
-		return this.options.length >= MIN_OPCIONES_BUSCADOR;
+	get esNoListado(): boolean {
+		return !!this.fixedOption && this.value === this.fixedOption.id;
 	}
 
 	get filteredOptions(): IGenericEnum[] {
-		const term = this.normalize(this.search);
+		const term = normalizarTexto(this.search);
 		return term
-			? this.options.filter((item) =>
-					this.normalize(item.nombre).includes(term),
+			? this.opciones.filter((item) =>
+					normalizarTexto(item.nombre).includes(term),
 				)
-			: this.options;
+			: this.opciones;
 	}
 
 	open(): void {
@@ -83,6 +86,14 @@ export class OptionPickerComponent implements ControlValueAccessor {
 		this.close();
 	}
 
+	selectNoListado(item: IGenericEnum): void {
+		const texto = this.search.trim();
+		this.select(item);
+		if (texto) {
+			this.escribir.emit(texto);
+		}
+	}
+
 	trackById(_: number, item: IGenericEnum): number {
 		return item.id;
 	}
@@ -101,14 +112,5 @@ export class OptionPickerComponent implements ControlValueAccessor {
 
 	setDisabledState(isDisabled: boolean): void {
 		this.disabled = isDisabled;
-	}
-
-	// Ignora mayusculas y acentos al buscar.
-	private normalize(text: string): string {
-		return (text ?? '')
-			.normalize('NFD')
-			.replace(/[\u0300-\u036f]/g, '')
-			.toLowerCase()
-			.trim();
 	}
 }

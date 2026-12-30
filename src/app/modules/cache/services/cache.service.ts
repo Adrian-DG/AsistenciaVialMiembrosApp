@@ -1,8 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, map } from 'rxjs';
 import { GenericService } from '../../generic/services/generic.service';
 import { IGenericEnum } from '../interfaces/igeneric-enum';
+import { prepararOpciones } from 'src/app/utils/catalogo.util';
 import { AlertController } from '@ionic/angular';
 
 @Injectable({
@@ -22,10 +23,10 @@ export class CacheService extends GenericService {
 	public vehiculoModelo$ = this.vehiculoModeloSource.asObservable();
 
 	private provinciaSource = new BehaviorSubject<IGenericEnum[]>([]);
-	public provincias$ = this.provinciaSource.asObservable();
+	public provincias$ = this.provinciaSource.pipe(map(prepararOpciones));
 
 	private municipiosSource = new BehaviorSubject<IGenericEnum[]>([]);
-	public municipios$ = this.municipiosSource.asObservable();
+	public municipios$ = this.municipiosSource.pipe(map(prepararOpciones));
 
 	private tipoAsistenciaSource = new BehaviorSubject<IGenericEnum[]>([]);
 	public tipoAsistencia$ = this.tipoAsistenciaSource.asObservable();

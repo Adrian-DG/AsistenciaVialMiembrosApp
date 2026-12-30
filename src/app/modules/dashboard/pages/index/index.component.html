@@ -43,19 +43,15 @@
 							</ion-select>
 						</ion-item>
 
-						<div id="unsend-btn" class="actions-row" *ngIf="unSentAsistances$ | async as unSentAsistances">
-							<ng-container *ngIf="_asistencias.isConnected$ | async as isConnected">
-								<ion-button (click)="sendPendingAsistencias()" color="warning" fill="solid" [disabled]="
-									(unSentAsistances || 0) === 0 ||
-									isPendingSendInProgress ||
-									isWaitingForConnection ||
-									isManualPendingSendLocked ||
-									!isConnected
-								">
-									<ion-icon name="cloud-upload" slot="start"></ion-icon>
-									{{ getPendingSendButtonLabel(unSentAsistances, isConnected) }}
-								</ion-button>
-							</ng-container>
+						<div id="unsend-btn" class="actions-row" *ngIf="_pendientes.cantidad$ | async as cantidad">
+							<ion-button *ngIf="{
+									enviando: _pendientes.enviando$ | async,
+									conectado: _asistencias.isConnected$ | async
+								} as estado" (click)="_pendientes.procesar()" color="warning" fill="solid"
+								[disabled]="estado.enviando || !estado.conectado">
+								<ion-icon name="cloud-upload" slot="start"></ion-icon>
+								{{ getPendingSendButtonLabel(cantidad, estado.enviando, estado.conectado) }}
+							</ion-button>
 						</div>
 					</div>
 				</ion-card-content>
