@@ -1,3 +1,10 @@
+.version {
+	margin: 16px 0 0;
+	text-align: center;
+	font-size: 0.75rem;
+	color: var(--ion-color-medium);
+}
+
 :host {
 	--card-bg: var(--app-card-bg, #ffffff);
 	--card-border: var(--app-card-border, #d9e2f3);

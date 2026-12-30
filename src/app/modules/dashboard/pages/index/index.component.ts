@@ -5,6 +5,7 @@ import { AsistanceService } from '../../services/asistance/asistance.service';
 import { AsistenciasPendientesService } from '../../services/pendientes/asistencias-pendientes.service';
 import { IUpdateStatusUnit } from '../../interfaces/iupdate-status-unit';
 import { CacheService } from 'src/app/modules/cache/services/cache.service';
+import { APP_VERSION } from 'src/app/utils/version.util';
 import { PerteneceA, ProvinciasArray } from '../../constants/app.const';
 import { ILoginUnitResponse } from 'src/app/modules/auth/interfaces/ilogin-unit-response';
 import { Subscription } from 'rxjs';
@@ -19,6 +20,7 @@ export class IndexComponent implements OnInit, AfterViewInit, OnDestroy {
 
 	private enviadaSubscription: Subscription | null = null;
 
+	readonly version = APP_VERSION;
 	infoUser: IMemberUnitInfo | null = null;
 
 	estatusAsistenciaSelected: number = 1;
