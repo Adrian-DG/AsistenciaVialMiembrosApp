@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, throwError } from 'rxjs';
 import { environment as Dev } from 'src/environments/environment';
 import { environment as Prod } from 'src/environments/environment.prod';
+import { APP_VERSION } from 'src/app/utils/version.util';
 import { TokenService } from '../modules/auth/services/token.service';
 
 /**
@@ -69,7 +70,11 @@ export class TokenInterceptor implements HttpInterceptor {
 		}
 
 		return request.clone({
-			setHeaders: { Authorization: `Bearer ${token}` },
+			setHeaders: {
+				Authorization: `Bearer ${token}`,
+				// Permite saber en el servidor que agentes tienen una version atrasada.
+				'X-App-Version': APP_VERSION,
+			},
 		});
 	}
 

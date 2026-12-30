@@ -74,6 +74,11 @@ export class AsistenciasPendientesService {
 		});
 	}
 
+	/** Hay al menos una asistencia enviandose en este momento. */
+	get ocupado(): boolean {
+		return this.enVuelo.size > 0;
+	}
+
 	async enviar(model: IAsistanceCreate): Promise<ResultadoEnvio> {
 		const id = model.requestId;
 		// Se marca antes de guardarla para que procesar() no la envie a la vez.

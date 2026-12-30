@@ -3,6 +3,7 @@ import { ILoginUnitMember } from '../../interfaces/ilogin-unit-member';
 import { AuthService } from '../../services/auth.service';
 import { NewVersionService } from 'src/app/modules/generic/services/NewVersion/new-version.service';
 import { Router } from '@angular/router';
+import { APP_VERSION } from 'src/app/utils/version.util';
 
 interface BeforeInstallPromptEvent extends Event {
 	prompt: () => Promise<void>;
@@ -18,6 +19,7 @@ interface BeforeInstallPromptEvent extends Event {
 	styleUrls: ['./signin.component.scss'],
 })
 export class SigninComponent implements OnInit {
+	readonly version = APP_VERSION;
 	cedulaInput: string = '';
 	fichaInput: string = '';
 	isWriting: boolean = false;
